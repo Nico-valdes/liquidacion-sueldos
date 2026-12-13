@@ -1,0 +1,89 @@
+import Providers from '@/components/layout/providers';
+import { Toaster } from '@/components/ui/sonner';
+import { fontVariables } from '@/components/themes/font.config';
+import { DEFAULT_THEME, THEMES } from '@/components/themes/theme.config';
+import ThemeProvider from '@/components/themes/theme-provider';
+import { cn } from '@/lib/utils';
+import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
+import NextTopLoader from 'nextjs-toploader';
+import { NuqsAdapter } from 'nuqs/adapters/next/app';
+import '../styles/globals.css';
+
+const META_THEME_COLORS = {
+  light: '#f7f9fc',
+  dark: '#0f172a'
+};
+
+export const metadata: Metadata = {
+  ...(process.env.NEXT_PUBLIC_APP_URL
+    ? { metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL) }
+    : {}),
+  title: {
+    default: 'SueldosAR — Sistema de Liquidación de Sueldos',
+    template: '%s | SueldosAR'
+  },
+  description:
+    'Sistema integral de liquidación de sueldos y gestión de haberes para estudios contables en Argentina (Ley 20.744, Art. 140 LCT y F.931 ARCA).',
+  openGraph: {
+    title: 'SueldosAR — Sistema de Liquidación de Sueldos',
+    description:
+      'Gestión multi-empresa, recibos Art. 140 LCT en PDF, Excel empleador y planilla consolidada F.931 ARCA.',
+    siteName: 'SueldosAR',
+    type: 'website',
+    images: [
+      {
+        url: '/shadcn-dashboard.png',
+        width: 3200,
+        height: 1600,
+        alt: 'Shadcn Dashboard overview page'
+      }
+    ]
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Shadcn Dashboard - Next.js Admin Dashboard Template',
+    description:
+      'Free, open source admin dashboard starter built with Next.js 16, shadcn/ui, Tailwind CSS, and TypeScript.',
+    images: ['/shadcn-dashboard.png']
+  }
+};
+
+export const viewport: Viewport = {
+  themeColor: META_THEME_COLORS.light
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const cookieStore = await cookies();
+  const activeThemeValue = cookieStore.get('active_theme')?.value;
+  const isValidTheme = THEMES.some((t) => t.value === activeThemeValue);
+  const themeToApply = isValidTheme ? activeThemeValue! : DEFAULT_THEME;
+
+  return (
+    <html lang='es' suppressHydrationWarning data-theme={themeToApply}>
+      <head />
+      <body
+        className={cn(
+          'bg-background overflow-x-hidden overscroll-none font-sans antialiased',
+          fontVariables
+        )}
+      >
+        <NextTopLoader color='var(--primary)' showSpinner={false} />
+        <NuqsAdapter>
+          <ThemeProvider
+            attribute='class'
+            defaultTheme='light'
+            enableSystem={false}
+            disableTransitionOnChange
+            enableColorScheme
+          >
+            <Providers activeThemeValue={themeToApply}>
+              <Toaster />
+              {children}
+            </Providers>
+          </ThemeProvider>
+        </NuqsAdapter>
+      </body>
+    </html>
+  );
+}

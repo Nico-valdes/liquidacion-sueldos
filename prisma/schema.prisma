@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum CategoriaParametro {
+  APORTES
+  CONTRIBUCIONES
+  MONTOS_FIJOS_CCT
+  ACUERDOS_NR
+}
+
+enum TipoConcepto {
+  REMUNERATIVO
+  NO_REMUNERATIVO
+  DESCUENTO
+}
+
+enum ModoCalculoConcepto {
+  MONTO_FIJO
+  PORCENTAJE_BASICO
+  PORCENTAJE_REMUNERATIVO
+}
+
+enum ModalidadPago {
+  MENSUAL
+  JORNAL_HORA
+}
+
+enum TipoLiquidacion {
+  MENSUAL
+  QUINCENA_1
+  QUINCENA_2
+  SAC
+  VACACIONES
+  FINAL
+}
+
+model Empresa {
+  id                            String        @id @default(cuid())
+  userId                        String
+  razonSocial                   String
+  cuit                          String
+  direccion                     String
+  provincia                     String
+  convenioNombre                String        @default("CCT 130/75 - Comercio")
+  nombreSindicato               String        @default("Sindicato Empleados de Comercio")
+  porcentajeSindicato           Decimal       @default(0.03)
+  porcentajeSindicatoNoAfiliado Decimal       @default(0.02)
+  porcentajeFaecys              Decimal       @default(0.005)
+  alicuotaArt                   Decimal       @default(0.03)
+  pagaSeguroVidaObligatorio     Boolean       @default(true)
+  pagaSeguroVidaCCT             Boolean       @default(true)
+  pagaSeguroRetiro              Boolean       @default(true)
+  pagaInacap                    Boolean       @default(true)
+  pagaContribucionOsecac        Boolean       @default(true)
+  aplicaAcuerdosNoRemunerativos Boolean       @default(true)
+  activa                        Boolean       @default(true)
+  createdAt                     DateTime      @default(now())
+  updatedAt                     DateTime      @updatedAt
+
+  empleados                     Empleado[]
+  conceptos                     ConceptoEmpresa[]
+  liquidaciones                 Liquidacion[]
+
+  @@unique([userId, cuit])
+  @@index([userId])
+}
+
+model Empleado {
+  id                String        @id @default(cuid())
+  userId            String
+  empresaId         String
+  legajo            String
+  nombre            String
+  apellido          String
+  cuil              String
+  dni               String        @default("")
+  sexo              String        @default("")
+  domicilio         String        @default("")
+  fechaNacimiento   DateTime?
+  nacionalidad      String        @default("Argentina")
+  fechaIngreso      DateTime
+  fechaEgreso       DateTime?
+  categoria         String
+  cargo             String        @default("")
+  modalidadPago     ModalidadPago @default(MENSUAL)
+  sueldoBasico      Decimal
+  banco             String        @default("")
+  cbu               String        @default("")
+  afiliadoSindicato Boolean       @default(true)
+  activo            Boolean       @default(true)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  empresa           Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  liquidaciones     Liquidacion[]
+
+  @@unique([empresaId, legajo])
+  @@index([userId, empresaId])
+}
+
+model ConceptoEmpresa {
+  id                 String              @id @default(cuid())
+  userId             String
+  empresaId          String
+  nombre             String
+  tipo               TipoConcepto
+  modoCalculo        ModoCalculoConcepto @default(MONTO_FIJO)
+  valor              Decimal
+  proporcionalDias   Boolean             @default(true)
+  generaAdicionales  Boolean             @default(false)
+  activo             Boolean             @default(true)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  empresa            Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([userId, empresaId])
+}
+
+model ParametroGlobal {
+  id            String             @id @default(cuid())
+  userId        String
+  clave         String
+  categoria     CategoriaParametro
+  nombreVisible String
+  valor         Decimal
+  esPorcentaje  Boolean            @default(false)
+  textoEtiqueta String?
+  updatedAt     DateTime           @updatedAt
+
+  @@unique([userId, clave])
+  @@index([userId])
+}
+
+model Liquidacion {
+  id                  String   @id @default(cuid())
+  userId              String
+  empresaId           String
+  empleadoId          String
+  periodo             String          // Formato YYYY-MM
+  tipoLiquidacion     TipoLiquidacion @default(MENSUAL)
+  fechaPago           DateTime
+  fechaPagoAportes    DateTime
+  diasTrabajados      Int             @default(30)
+  observaciones       String?
+  totalRemunerativo   Decimal
+  totalNoRemunerativo Decimal
+  totalDescuentos     Decimal
+  sueldoNeto          Decimal
+  costoTotalEmpleador Decimal
+  detalleJson         Json
+  createdAt           DateTime        @default(now())
+
+  empresa             Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  empleado            Empleado        @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, empleadoId, periodo, tipoLiquidacion])
+  @@index([userId, empresaId, periodo, tipoLiquidacion])
+  @@index([userId, periodo])
+}
