@@ -649,7 +649,7 @@ export function LiquidacionesView({
                   <F931Row label='Sindicato (Afiliados + Solidario)' value={f931Data.sindicato} />
                   <F931Row label='FAECyS' value={f931Data.faecys} />
                   <F931Row label='INACAP' value={f931Data.inacap} />
-                  <F931Row label='Contribución Solidaria OSECAC' value={f931Data.contribucionOsecac} />
+                  <F931Row label='Contribución Sindical' value={f931Data.contribucionOsecac} />
                   <F931Row label='Seguro de Retiro (La Estrella)' value={f931Data.seguroRetiro} />
                   <F931Row label='Seguro de Vida CCT' value={f931Data.seguroVidaCCT} />
                   <F931Row label='Total Sueldos Netos a Pagar' value={f931Data.totalSueldosNetos} bold />

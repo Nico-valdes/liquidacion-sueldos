@@ -72,6 +72,7 @@ model Empresa {
   pagaSeguroRetiro              Boolean       @default(true)
   pagaInacap                    Boolean       @default(true)
   pagaContribucionOsecac        Boolean       @default(true)
+  porcentajeContribucionSindical Decimal      @default(0)
   aplicaAcuerdosNoRemunerativos Boolean       @default(true)
   activa                        Boolean       @default(true)
   createdAt                     DateTime      @default(now())

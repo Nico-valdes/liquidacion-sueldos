@@ -90,6 +90,9 @@ export function EmpresaDetail({
     pagaSeguroRetiro: empresa.pagaSeguroRetiro,
     pagaInacap: empresa.pagaInacap,
     pagaContribucionOsecac: empresa.pagaContribucionOsecac,
+    porcentajeContribucionSindical: Number(
+      (empresa.porcentajeContribucionSindical * 100).toFixed(4)
+    ),
     aplicaAcuerdosNoRemunerativos: empresa.aplicaAcuerdosNoRemunerativos,
     activa: empresa.activa
   });
@@ -764,12 +767,32 @@ export function EmpresaDetail({
                   onCheckedChange={(v) => setEmpresaForm({ ...empresaForm, pagaInacap: v })}
                 />
                 <SwitchField
-                  label='Contribución OSECAC'
+                  label='Contribución Sindical'
                   checked={empresaForm.pagaContribucionOsecac}
                   onCheckedChange={(v) =>
                     setEmpresaForm({ ...empresaForm, pagaContribucionOsecac: v })
                   }
                 />
+                {empresaForm.pagaContribucionOsecac && (
+                  <div className='bg-muted/30 flex items-center justify-between gap-3 rounded-md border px-3 py-2'>
+                    <div className='text-xs'>
+                      <div className='font-medium'>Contribución Sindical (%)</div>
+                      <div className='text-muted-foreground text-[11px]'>
+                        0% = usa monto fijo global
+                      </div>
+                    </div>
+                    <NumericInput
+                      step='0.01'
+                      min={0}
+                      max={100}
+                      value={empresaForm.porcentajeContribucionSindical}
+                      onValueChange={(v) =>
+                        setEmpresaForm({ ...empresaForm, porcentajeContribucionSindical: v })
+                      }
+                      className='h-8 w-24 text-right font-mono tabular-nums'
+                    />
+                  </div>
+                )}
                 <SwitchField
                   label='Aplica Acuerdos No Remunerativos'
                   checked={empresaForm.aplicaAcuerdosNoRemunerativos}

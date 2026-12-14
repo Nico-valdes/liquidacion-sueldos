@@ -37,6 +37,7 @@ export interface EmpresaPayrollRules {
   pagaSeguroRetiro: boolean;
   pagaInacap: boolean;
   pagaContribucionOsecac: boolean;
+  porcentajeContribucionSindical?: number;
   aplicaAcuerdosNoRemunerativos: boolean;
 }
 
@@ -444,12 +445,6 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     basico = esJornalHora
       ? round2(empleado.sueldoBasico * horasTrabajadas)
       : round2(valorDia * diasTrabajados);
-    antiguedad = esJornalHora
-      ? round2(basico * tasaAntiguedad)
-      : round2(empleado.sueldoBasico * tasaAntiguedad);
-    const basePresentismo = round2(basico + antiguedad);
-    presentismo =
-      pierdePresentismo || tasaPresentismo <= 0 ? 0 : round2(basePresentismo * tasaPresentismo);
 
     feriados =
       feriadosTrabajados > 0
@@ -466,6 +461,14 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     horasExtras100Monto =
       horasExtras100 > 0 ? round2(valorHoraNormal * 2 * horasExtras100) : 0;
 
+    const baseAntiguedad = round2(
+      basico + feriados + horasExtras50Monto + horasExtras100Monto
+    );
+    antiguedad = round2(baseAntiguedad * tasaAntiguedad);
+    const basePresentismo = round2(basico + antiguedad);
+    presentismo =
+      pierdePresentismo || tasaPresentismo <= 0 ? 0 : round2(basePresentismo * tasaPresentismo);
+
     remItems.push(
       {
         codigo: 'REM_BASICO',
@@ -478,7 +481,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
       {
         codigo: 'REM_ANTIGUEDAD',
         descripcion: `Adicional por antigüedad (${aniosAntiguedad} ${aniosAntiguedad === 1 ? 'año' : 'años'})`,
-        base: esJornalHora ? basico : empleado.sueldoBasico,
+        base: baseAntiguedad,
         unidad: fmtPctUnit(tasaAntiguedad),
         tasa: tasaAntiguedad,
         monto: antiguedad
@@ -496,7 +499,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     if (feriados > 0) {
       remItems.push({
         codigo: 'REM_FERIADOS',
-        descripcion: 'Feriados Trabajados (Art. 166 LCT)',
+        descripcion: 'Feriados Pagos',
         base: esJornalHora
           ? round2(empleado.sueldoBasico * horasPorDia)
           : round2(empleado.sueldoBasico / 25),
@@ -1027,9 +1030,12 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
 
   const scvo =
     esMensualOFinal && empresa.pagaSeguroVidaObligatorio ? round2(parametros.MONTO_SCVO) : 0;
+  const tasaContribSindical = Math.max(0, Number(empresa.porcentajeContribucionSindical ?? 0));
   const contribucionOsecac =
     esMensualOFinal && empresa.pagaContribucionOsecac
-      ? round2(parametros.MONTO_CONTRIBUCION_OSECAC)
+      ? tasaContribSindical > 0
+        ? round2(baseBrutaAportes * tasaContribSindical)
+        : round2(parametros.MONTO_CONTRIBUCION_OSECAC)
       : 0;
   const inacap = esMensualOFinal && empresa.pagaInacap ? round2(parametros.MONTO_INACAP) : 0;
   const seguroRetiro = empresa.pagaSeguroRetiro
@@ -1100,8 +1106,10 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     },
     {
       codigo: 'CONT_OSECAC',
-      descripcion: 'Contribución Solidaria OSECAC',
-      unidad: 'Fijo',
+      descripcion: 'Contribución Sindical',
+      base: tasaContribSindical > 0 ? baseBrutaAportes : undefined,
+      unidad: tasaContribSindical > 0 ? fmtPctUnit(tasaContribSindical) : 'Fijo',
+      tasa: tasaContribSindical > 0 ? tasaContribSindical : undefined,
       monto: contribucionOsecac
     },
     {

@@ -287,7 +287,10 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
   const osecacMonto = empresa.pagaContribucionOsecac
     ? detalle.contribuciones.contribucionOsecac
     : 0;
+  setVal(sheet, 'A17', 'Contribución Sindical');
   setVal(sheet, 'F17', osecacMonto);
+  setVal(sheet, 'G17', osecacMonto);
+  setVal(sheet, 'H17', osecacMonto);
   if (osecacMonto === 0) sheet.getRow(17).hidden = true;
 
   const inacapMonto = empresa.pagaInacap ? detalle.contribuciones.inacap : 0;
@@ -327,12 +330,18 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
     setVal(sheet, 'G25', sueldoBasico);
     setVal(sheet, 'H25', sueldoBasico);
     sheet.getCell('I25').value = { formula: '+G25*F25' };
-    sheet.getCell('G26').value = { formula: '+I25' };
   } else {
     setVal(sheet, 'F25', liquidacion.diasTrabajados);
     setVal(sheet, 'G25', sueldoBasico);
     setVal(sheet, 'H25', sueldoBasico);
   }
+  const baseAntiguedadExcel =
+    detalle.remunerativos.basico +
+    detalle.remunerativos.feriados +
+    detalle.remunerativos.horasExtras50Monto +
+    detalle.remunerativos.horasExtras100Monto;
+  setVal(sheet, 'G26', baseAntiguedadExcel);
+  setVal(sheet, 'H26', baseAntiguedadExcel);
   setVal(sheet, 'F26', detalle.aniosAntiguedad * 0.01);
   setVal(sheet, 'A27', nombrePresentismo);
   setVal(sheet, 'F27', tasaPresentismo);

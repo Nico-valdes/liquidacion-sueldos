@@ -428,7 +428,7 @@ export function LiquidacionIndividualDialog({
                     </div>
                   )}
                   <div className='flex flex-col gap-1'>
-                    <Label className='text-xs'>Feriados trabaj.</Label>
+                    <Label className='text-xs'>Feriados pagos</Label>
                     <NumericInput
                       min={0}
                       max={15}

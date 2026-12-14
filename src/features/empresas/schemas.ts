@@ -26,6 +26,7 @@ export const empresaSchema = z.object({
   pagaSeguroRetiro: z.boolean(),
   pagaInacap: z.boolean(),
   pagaContribucionOsecac: z.boolean(),
+  porcentajeContribucionSindical: z.coerce.number().min(0).max(100).default(0),
   aplicaAcuerdosNoRemunerativos: z.boolean(),
   activa: z.boolean().default(true)
 });

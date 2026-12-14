@@ -254,6 +254,7 @@ export async function emitirLiquidacionIndividual(
       pagaSeguroRetiro: empresa.pagaSeguroRetiro,
       pagaInacap: empresa.pagaInacap,
       pagaContribucionOsecac: empresa.pagaContribucionOsecac,
+      porcentajeContribucionSindical: Number(empresa.porcentajeContribucionSindical),
       aplicaAcuerdosNoRemunerativos: empresa.aplicaAcuerdosNoRemunerativos
     },
     empleado: {

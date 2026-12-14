@@ -35,6 +35,7 @@ export interface EmpresaDTO {
   pagaSeguroRetiro: boolean;
   pagaInacap: boolean;
   pagaContribucionOsecac: boolean;
+  porcentajeContribucionSindical: number;
   aplicaAcuerdosNoRemunerativos: boolean;
   activa: boolean;
   _count?: {
@@ -104,6 +105,7 @@ function mapEmpresa(e: {
   pagaSeguroRetiro: boolean;
   pagaInacap: boolean;
   pagaContribucionOsecac: boolean;
+  porcentajeContribucionSindical: unknown;
   aplicaAcuerdosNoRemunerativos: boolean;
   activa: boolean;
   _count?: { empleados: number; liquidaciones: number };
@@ -131,6 +133,7 @@ function mapEmpresa(e: {
     pagaSeguroRetiro: e.pagaSeguroRetiro,
     pagaInacap: e.pagaInacap,
     pagaContribucionOsecac: e.pagaContribucionOsecac,
+    porcentajeContribucionSindical: Number(e.porcentajeContribucionSindical),
     aplicaAcuerdosNoRemunerativos: e.aplicaAcuerdosNoRemunerativos,
     activa: e.activa,
     _count: e._count
@@ -238,6 +241,7 @@ export async function createEmpresa(
           parsed.data.seguroVidaModo === 'PORCENTAJE'
             ? parsed.data.seguroVidaValor / 100
             : parsed.data.seguroVidaValor,
+        porcentajeContribucionSindical: parsed.data.porcentajeContribucionSindical / 100,
         alicuotaArt: parsed.data.alicuotaArt / 100
       }
     });
@@ -278,6 +282,7 @@ export async function updateEmpresa(
           parsed.data.seguroVidaModo === 'PORCENTAJE'
             ? parsed.data.seguroVidaValor / 100
             : parsed.data.seguroVidaValor,
+        porcentajeContribucionSindical: parsed.data.porcentajeContribucionSindical / 100,
         alicuotaArt: parsed.data.alicuotaArt / 100
       }
     });

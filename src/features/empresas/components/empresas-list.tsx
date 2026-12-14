@@ -55,6 +55,7 @@ const INITIAL_FORM: EmpresaFormValues = {
   pagaSeguroRetiro: EMPRESA_REGLAS_DEFAULTS.pagaSeguroRetiro,
   pagaInacap: EMPRESA_REGLAS_DEFAULTS.pagaInacap,
   pagaContribucionOsecac: EMPRESA_REGLAS_DEFAULTS.pagaContribucionOsecac,
+  porcentajeContribucionSindical: EMPRESA_REGLAS_DEFAULTS.porcentajeContribucionSindical * 100,
   aplicaAcuerdosNoRemunerativos: EMPRESA_REGLAS_DEFAULTS.aplicaAcuerdosNoRemunerativos,
   activa: true
 };
@@ -257,7 +258,7 @@ export function EmpresasList({ empresas }: { empresas: EmpresaDTO[] }) {
                   onCheckedChange={(v) => setForm({ ...form, pagaInacap: v })}
                 />
                 <SwitchRow
-                  label='Contribución OSECAC'
+                  label='Contribución Sindical'
                   checked={form.pagaContribucionOsecac}
                   onCheckedChange={(v) => setForm({ ...form, pagaContribucionOsecac: v })}
                 />

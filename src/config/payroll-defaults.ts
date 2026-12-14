@@ -147,7 +147,7 @@ export const PARAMETROS_GLOBALES_DEFAULTS: ParametroDefault[] = [
   {
     clave: 'MONTO_CONTRIBUCION_OSECAC',
     categoria: 'MONTOS_FIJOS_CCT',
-    nombreVisible: 'Contribución OSECAC',
+    nombreVisible: 'Contribución Sindical (Monto fijo)',
     valor: 0,
     esPorcentaje: false,
     textoEtiqueta: null
@@ -190,6 +190,7 @@ export const EMPRESA_REGLAS_DEFAULTS = {
   pagaSeguroRetiro: true,
   pagaInacap: true,
   pagaContribucionOsecac: true,
+  porcentajeContribucionSindical: 0,
   aplicaAcuerdosNoRemunerativos: true
 } as const;
 
