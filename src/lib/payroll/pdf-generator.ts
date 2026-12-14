@@ -1,11 +1,12 @@
 /**
  * Generador de Recibos de Sueldo en PDF (Original + Duplicado, Art. 140 LCT 20.744).
- * Formato A4 apaisado (297mm x 210mm) replicando exactamente la estructura del Excel
- * (incluyendo el gráfico circular de Costo Total Empleador) duplicada dos veces para recortar.
+ * Formato A4 apaisado (297mm x 210mm) replicando exactamente la estética del Excel modelo
+ * (cabeceras azul marino #1F3864, barras grises #808080, columna BASE sombreada sin grilla
+ * interna, caja exterior limpia y gráfico Costo total empleador) duplicado dos veces.
  */
 
 import { jsPDF } from 'jspdf';
-import { formatARS, formatDateAR } from '@/lib/format';
+import { formatARS, formatDateAR, numeroALetrasARS } from '@/lib/format';
 import type { PayrollConceptoLine, PayrollDetalleJson, TipoLiquidacion } from './engine';
 
 export interface PdfReceiptInput {
@@ -71,14 +72,12 @@ interface PieSlice {
   color: [number, number, number];
 }
 
-function drawPieChart(
+function drawPieChartOnly(
   doc: jsPDF,
   cx: number,
   cy: number,
   r: number,
-  slices: PieSlice[],
-  legendX: number,
-  legendY: number
+  slices: PieSlice[]
 ) {
   const valid = slices.filter((s) => s.value > 0);
   const total = valid.reduce((acc, s) => acc + s.value, 0);
@@ -92,7 +91,7 @@ function drawPieChart(
 
     doc.setFillColor(slice.color[0], slice.color[1], slice.color[2]);
     doc.setDrawColor(255, 255, 255);
-    doc.setLineWidth(0.25);
+    doc.setLineWidth(0.3);
 
     const points: Array<[number, number]> = [];
     let prevX = cx;
@@ -110,112 +109,166 @@ function drawPieChart(
 
     startAngle = endAngle;
   }
+}
 
-  // Leyenda al costado con color, porcentaje y monto
-  let ly = legendY;
+function drawGrayColumnBar(doc: jsPDF, x: number, y: number, w: number): number {
+  const h = 4.0;
+  const colUnidCenter = x + w * 0.56;
+  const colBaseCenter = x + w * 0.72;
+
+  doc.setFillColor(128, 128, 128);
+  doc.rect(x, y, w, h, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.0);
+  doc.setTextColor(255);
+  doc.text('CONCEPTO', x + w * 0.22, y + 2.8, { align: 'center' });
+  doc.text('UNIDAD', colUnidCenter, y + 2.8, { align: 'center' });
+  doc.text('BASE', colBaseCenter, y + 2.8, { align: 'center' });
+  doc.text('MONTO', x + w - 8, y + 2.8, { align: 'center' });
+  doc.setTextColor(20);
+  return y + h;
+}
+
+function drawSectionBanner(doc: jsPDF, x: number, y: number, w: number, title: string): number {
+  const h = 3.5;
+  doc.setFillColor(238, 240, 244);
+  doc.rect(x, y, w, h, 'F');
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(5.7);
-  for (const slice of valid) {
-    const pct = ((slice.value / total) * 100).toFixed(1).replace('.', ',');
-    doc.setFillColor(slice.color[0], slice.color[1], slice.color[2]);
-    doc.rect(legendX, ly - 2.1, 2.4, 2.4, 'F');
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(35);
-    doc.text(`${slice.label} (${pct}%)`, legendX + 3.5, ly);
-    doc.setFont('helvetica', 'bold');
-    doc.text(formatARS(slice.value), legendX + 68, ly, { align: 'right' });
-    ly += 4.3;
-  }
+  doc.setTextColor(45);
+  doc.text(title, x + w / 2, y + 2.5, { align: 'center' });
+  return y + h;
 }
 
-function drawExcelTableHeader(doc: jsPDF, x: number, y: number, w: number): number {
-  doc.setFillColor(228, 232, 238);
-  doc.setDrawColor(130);
-  doc.setLineWidth(0.2);
-  doc.rect(x, y, w, 4.1, 'FD');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.8);
-  doc.setTextColor(25);
-  doc.text('CONCEPTO', x + 1.5, y + 2.9);
-  doc.text('UNIDAD', x + w * 0.56, y + 2.9, { align: 'right' });
-  doc.text('BASE', x + w * 0.77, y + 2.9, { align: 'right' });
-  doc.text('MONTO', x + w - 1.5, y + 2.9, { align: 'right' });
-  return y + 4.1;
-}
-
-function drawExcelSectionBand(doc: jsPDF, x: number, y: number, w: number, title: string): number {
-  doc.setFillColor(242, 244, 247);
-  doc.setDrawColor(160);
-  doc.setLineWidth(0.18);
-  doc.rect(x, y, w, 3.6, 'FD');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.6);
-  doc.setTextColor(35);
-  doc.text(title, x + 1.5, y + 2.6);
-  return y + 3.6;
-}
-
-function drawExcelRows(
+function drawCleanRows(
   doc: jsPDF,
   x: number,
   startY: number,
   w: number,
   items: PayrollConceptoLine[],
   maxY: number,
-  rowH = 3.2
+  rowH = 3.0
 ): number {
   let y = startY;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5.6);
-  doc.setTextColor(30);
+  const unidCenter = x + w * 0.56;
+  const baseBandX = x + w * 0.63;
+  const baseBandW = w * 0.19;
+  const baseCenter = baseBandX + baseBandW / 2;
+
+  doc.setFontSize(5.9);
 
   for (const item of items) {
     if (item.monto === 0) continue;
     if (y + rowH > maxY) break;
+
     const desc =
-      item.descripcion.length > 42 ? `${item.descripcion.slice(0, 39)}...` : item.descripcion;
+      item.descripcion.length > 38 ? `${item.descripcion.slice(0, 35)}...` : item.descripcion;
     const unid = item.unidad ?? item.cantidad ?? '';
-    const baseStr = typeof item.base === 'number' && item.base !== 0 ? formatARS(item.base) : '-';
+    const baseStr = typeof item.base === 'number' && item.base !== 0 ? formatARS(item.base) : '';
 
-    doc.text(desc, x + 1.5, y + 2.35);
+    // Sombreado sutil celeste en columna BASE (igual al Excel)
+    doc.setFillColor(237, 242, 248);
+    doc.rect(baseBandX, y, baseBandW, rowH, 'F');
+
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(20);
+    doc.text(desc, x + 1.5, y + 2.2);
+
     if (unid) {
-      doc.text(unid, x + w * 0.56, y + 2.35, { align: 'right' });
+      doc.setTextColor(31, 78, 120);
+      doc.text(unid, unidCenter, y + 2.2, { align: 'center' });
     }
-    doc.text(baseStr, x + w * 0.77, y + 2.35, { align: 'right' });
-    doc.text(formatARS(item.monto), x + w - 1.5, y + 2.35, { align: 'right' });
+    if (baseStr) {
+      doc.setTextColor(31, 78, 120);
+      doc.text(baseStr, baseCenter, y + 2.2, { align: 'center' });
+    }
 
-    doc.setDrawColor(232);
-    doc.setLineWidth(0.12);
-    doc.line(x, y + rowH, x + w, y + rowH);
+    doc.setTextColor(20);
+    doc.text(formatARS(item.monto), x + w - 1.5, y + 2.2, { align: 'right' });
+
     y += rowH;
   }
   return y;
 }
 
-function drawExcelTotalBar(
+function drawNavyBar(
   doc: jsPDF,
   x: number,
   y: number,
   w: number,
   label: string,
-  amount: number,
-  dark = false
+  amount?: number,
+  centeredLabel = false
 ): number {
-  if (dark) {
-    doc.setFillColor(35, 42, 54);
-    doc.setTextColor(255);
-  } else {
-    doc.setFillColor(236, 239, 243);
-    doc.setTextColor(20);
-  }
-  doc.setDrawColor(120);
-  doc.setLineWidth(0.2);
-  doc.rect(x, y, w, 4, 'FD');
+  const h = 4.0;
+  doc.setFillColor(31, 56, 100);
+  doc.rect(x, y, w, h, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.9);
-  doc.text(label, x + 1.5, y + 2.85);
-  doc.text(formatARS(amount), x + w - 1.5, y + 2.85, { align: 'right' });
+  doc.setFontSize(6.2);
+  doc.setTextColor(255);
+  if (centeredLabel) {
+    doc.text(label, x + w * 0.42, y + 2.8, { align: 'center' });
+  } else {
+    doc.text(label, x + 1.5, y + 2.8);
+  }
+  if (typeof amount === 'number') {
+    doc.text(formatARS(amount), x + w - 1.5, y + 2.8, { align: 'right' });
+  }
   doc.setTextColor(20);
-  return y + 4;
+  return y + h;
+}
+
+function drawSubtotalBand(
+  doc: jsPDF,
+  x: number,
+  y: number,
+  w: number,
+  label: string,
+  amount: number
+): number {
+  const h = 3.9;
+  doc.setFillColor(220, 230, 241);
+  doc.rect(x, y, w, h, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.0);
+  doc.setTextColor(20);
+  doc.text(label, x + w * 0.42, y + 2.75, { align: 'center' });
+  doc.text(formatARS(amount), x + w - 1.5, y + 2.75, { align: 'right' });
+  return y + h;
+}
+
+function fmtNumPlain(val: number): string {
+  return new Intl.NumberFormat('es-AR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(val);
+}
+
+function drawCompositionBlock(
+  doc: jsPDF,
+  x: number,
+  y: number,
+  colW: number,
+  title: string,
+  totalVal: number,
+  emplVal: number,
+  trabVal?: number
+) {
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.8);
+  doc.setTextColor(20);
+  doc.text(title, x, y);
+  doc.text(fmtNumPlain(totalVal), x + colW, y, { align: 'right' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(45);
+  doc.text('Empleador', x, y + 3.2);
+  doc.text(fmtNumPlain(emplVal), x + colW, y + 3.2, { align: 'right' });
+
+  if (typeof trabVal === 'number') {
+    doc.text('Trabajador', x, y + 6.4);
+    doc.text(fmtNumPlain(trabVal), x + colW, y + 6.4, { align: 'right' });
+  }
 }
 
 function drawReceiptHalf(
@@ -228,37 +281,42 @@ function drawReceiptHalf(
 ) {
   const { empresa, empleado, liquidacion } = input;
   const { detalle } = liquidacion;
-  const x = offsetX + 6;
-  const w = width - 12;
-  let y = 6;
+  const x = offsetX + 5.5;
+  const w = width - 11;
+  const topY = 5;
+  let y = topY;
 
-  // R1-R4: Título + Datos Empresa (igual al Excel)
-  doc.setFillColor(35, 42, 54);
-  doc.rect(x, y, w, 4.4, 'F');
+  // R1: Título blanco con borde fino (igual al Excel)
+  doc.setFillColor(246, 248, 250);
+  doc.setDrawColor(90);
+  doc.setLineWidth(0.22);
+  doc.rect(x, y, w, 4.4, 'FD');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.5);
-  doc.setTextColor(255);
-  doc.text('Recibo de Haberes Ley 20.744', x + 2, y + 3.1);
-  doc.setFontSize(5.8);
-  doc.text(copyLabel, x + w - 2, y + 3.1, { align: 'right' });
+  doc.setFontSize(7.2);
+  doc.setTextColor(20);
+  doc.text('Recibo de Haberes Ley 20.744', x + w / 2, y + 3.1, { align: 'center' });
   y += 4.4;
 
-  doc.setDrawColor(110);
-  doc.setLineWidth(0.2);
-  doc.rect(x, y, w, 9.5);
-  doc.setTextColor(20);
+  // R2-R4: Bloque Empresa (limpio, sin grilla interna)
+  doc.setFillColor(255, 255, 255);
+  doc.rect(x, y, w, 9.6);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.4);
-  doc.text(empresa.razonSocial.toUpperCase(), x + 2, y + 3.4);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5.8);
-  doc.setTextColor(55);
-  doc.text(`${empresa.direccion} - ${empresa.provincia}`, x + 2, y + 6.2);
-  doc.text(`C.U.I.T. EMPRESA: ${empresa.cuit}`, x + 2, y + 8.7);
-  doc.text(empresa.convenioNombre, x + w - 2, y + 8.7, { align: 'right' });
-  y += 10.5;
+  doc.setFontSize(7.6);
+  doc.setTextColor(20);
+  doc.text(empresa.razonSocial.toUpperCase(), x + 2, y + 3.2);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.7);
+  doc.setTextColor(45);
+  doc.text(copyLabel, x + w - 2, y + 3.2, { align: 'right' });
 
-  // R6-R9: Grilla Empleado y Período (igual a filas 6-9 del Excel)
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.1);
+  doc.text(`${empresa.direccion} - ${empresa.provincia}`, x + 2, y + 6.0);
+  doc.text(`C.U.I.T. EMPRESA: ${empresa.cuit}`, x + 2, y + 8.6);
+  doc.text(empresa.convenioNombre, x + w - 2, y + 8.6, { align: 'right' });
+  y += 9.6;
+
+  // R6-R9: Cabecera Empleado en 2 bandas azul marino + valores blancos (sin líneas verticales)
   const [yrStr, moStr] = liquidacion.periodo.split('-');
   const mesNombre = MESES_ES[Number(moStr) - 1] ?? moStr;
   const mesCap = mesNombre.charAt(0).toUpperCase() + mesNombre.slice(1);
@@ -266,71 +324,76 @@ function drawReceiptHalf(
     (liquidacion.totalRemunerativo + liquidacion.totalNoRemunerativo).toFixed(2)
   );
 
-  doc.setDrawColor(130);
-  doc.rect(x, y, w, 12.2);
-  doc.line(x, y + 6.1, x + w, y + 6.1);
-
+  // Banda azul 1
+  doc.setFillColor(31, 56, 100);
+  doc.rect(x, y, w, 3.8, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5);
-  doc.setTextColor(90);
-  doc.text('Q.', x + 1.5, y + 2.2);
-  doc.text('MES / AÑO', x + 9, y + 2.2);
-  doc.text('APELLIDO Y NOMBRE', x + 31, y + 2.2);
-  doc.text('N° LEGAJO', x + 84, y + 2.2);
-  doc.text('SUELDO BRUTO', x + 101, y + 2.2);
-  doc.text('ANTIGÜEDAD', x + w - 1.5, y + 2.2, { align: 'right' });
+  doc.setFontSize(5.5);
+  doc.setTextColor(255);
+  doc.text('Q.', x + 2, y + 2.6);
+  doc.text('MES / AÑO', x + 15, y + 2.6);
+  doc.text('APELLIDO Y NOMBRE', x + 46, y + 2.6);
+  doc.text('N° LEGAJO', x + 83, y + 2.6);
+  doc.text('SUELDO BRUTO', x + 101, y + 2.6);
+  doc.text('ANTIGÜEDAD', x + w - 2, y + 2.6, { align: 'right' });
+  y += 3.8;
 
+  // Valores fila 1
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5.8);
+  doc.setFontSize(6.1);
   doc.setTextColor(20);
-  doc.text(TIPO_SHORT[liquidacion.tipoLiquidacion] ?? 'M', x + 1.5, y + 4.9);
-  doc.text(`${mesCap} ${yrStr}`, x + 9, y + 4.9);
+  doc.text(TIPO_SHORT[liquidacion.tipoLiquidacion] ?? 'M', x + 2, y + 2.7);
+  doc.text(`${mesCap}  ${yrStr}`, x + 15, y + 2.7);
   doc.setFont('helvetica', 'bold');
-  doc.text(`${empleado.apellido}, ${empleado.nombre}`.slice(0, 30), x + 31, y + 4.9);
+  doc.text(`${empleado.apellido}, ${empleado.nombre}`.slice(0, 26), x + 42, y + 2.7);
   doc.setFont('helvetica', 'normal');
-  doc.text(empleado.legajo, x + 84, y + 4.9);
-  doc.text(formatARS(sueldoBruto), x + 101, y + 4.9);
+  doc.text(empleado.legajo, x + 87, y + 2.7, { align: 'center' });
+  doc.text(formatARS(sueldoBruto), x + 109, y + 2.7, { align: 'center' });
   doc.text(
     `${detalle.aniosAntiguedad} ${detalle.aniosAntiguedad === 1 ? 'año' : 'años'}`,
-    x + w - 1.5,
-    y + 4.9,
+    x + w - 2,
+    y + 2.7,
     { align: 'right' }
   );
+  y += 3.8;
 
-  // Fila 2 de cabecera empleado (R8-R9)
+  // Banda azul 2
+  doc.setFillColor(31, 56, 100);
+  doc.rect(x, y, w, 3.8, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5);
-  doc.setTextColor(90);
-  doc.text('FECHA INGRESO', x + 1.5, y + 8.3);
-  doc.text('CATEGORÍA LABORAL', x + 25, y + 8.3);
-  doc.text('C.U.I.L.', x + 64, y + 8.3);
-  doc.text('BANCO', x + 86, y + 8.3);
-  doc.text('PERÍODO', x + 106, y + 8.3);
-  doc.text('F.PAGO APORTES', x + w - 1.5, y + 8.3, { align: 'right' });
+  doc.setFontSize(5.5);
+  doc.setTextColor(255);
+  doc.text('FECHA INGRESO', x + 2, y + 2.6);
+  doc.text('CATEGORÍA LABORAL', x + 31, y + 2.6);
+  doc.text('C.U.I.L.', x + 65, y + 2.6);
+  doc.text('BANCO', x + 85, y + 2.6);
+  doc.text('PERÍODO', x + 102, y + 2.6);
+  doc.text('F.PAGO APORTES', x + w - 2, y + 2.6, { align: 'right' });
+  y += 3.8;
 
+  // Valores fila 2
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5.8);
+  doc.setFontSize(6.1);
   doc.setTextColor(20);
-  doc.text(formatDateAR(empleado.fechaIngreso), x + 1.5, y + 11.1);
-  doc.text(empleado.categoria.slice(0, 22), x + 25, y + 11.1);
-  doc.text(empleado.cuil, x + 64, y + 11.1);
-  doc.text((empleado.banco || '-').slice(0, 12), x + 86, y + 11.1);
-  doc.text(liquidacion.periodo, x + 106, y + 11.1);
-  doc.text(formatDateAR(liquidacion.fechaPagoAportes), x + w - 1.5, y + 11.1, { align: 'right' });
+  doc.text(formatDateAR(empleado.fechaIngreso), x + 2, y + 2.7);
+  doc.text(empleado.categoria.slice(0, 21), x + 31, y + 2.7);
+  doc.text(empleado.cuil, x + 65, y + 2.7);
+  doc.text((empleado.banco || '-').slice(0, 11), x + 85, y + 2.7);
+  doc.text(liquidacion.periodo, x + 102, y + 2.7);
+  doc.text(formatDateAR(liquidacion.fechaPagoAportes), x + w - 2, y + 2.7, { align: 'right' });
+  y += 3.9;
 
-  y += 13.5;
-
-  // R10-R22: COSTO TOTAL EMPLEADOR (igual al bloque superior del Excel)
+  // R10-R22: COSTO TOTAL EMPLEADOR + SUELDO BRUTO (oscuro)
   const contribItems = (detalle.contribuciones?.items ?? []).filter((i) => i.monto !== 0);
   const costoTotal =
     typeof liquidacion.costoTotalEmpleador === 'number' && liquidacion.costoTotalEmpleador > 0
       ? liquidacion.costoTotalEmpleador
       : Number((sueldoBruto + (detalle.contribuciones?.subTotal ?? 0)).toFixed(2));
 
-  y = drawExcelTotalBar(doc, x, y, w, 'COSTO TOTAL EMPLEADOR', costoTotal, true);
-  y = drawExcelTableHeader(doc, x, y, w);
-  y = drawExcelRows(doc, x, y, w, contribItems, 92, 3.0);
-  y = drawExcelTotalBar(
+  y = drawNavyBar(doc, x, y, w, 'COSTO TOTAL EMPLEADOR', costoTotal, true);
+  y = drawGrayColumnBar(doc, x, y, w);
+  y = drawCleanRows(doc, x, y, w, contribItems, 82, 2.9);
+  y = drawSubtotalBand(
     doc,
     x,
     y,
@@ -338,132 +401,187 @@ function drawReceiptHalf(
     'SUB TOTAL CONTRIBUCIONES EMPLEADOR',
     detalle.contribuciones?.subTotal ?? 0
   );
-  y = drawExcelTotalBar(doc, x, y, w, 'SUELDO BRUTO', sueldoBruto);
-  y += 1.5;
+  y = drawNavyBar(doc, x, y, w, 'SUELDO BRUTO', sueldoBruto, true);
 
   // R23-R42: RECIBO DE HABERES (Remunerativo / No Remunerativo / Descuentos)
-  y = drawExcelTableHeader(doc, x, y, w);
+  y = drawGrayColumnBar(doc, x, y, w);
 
   const remItems = (detalle.remunerativos?.items ?? []).filter((i) => i.monto !== 0);
   if (remItems.length > 0) {
-    y = drawExcelSectionBand(doc, x, y, w, 'REMUNERATIVO');
-    y = drawExcelRows(doc, x, y, w, remItems, 146, 3.05);
+    y = drawSectionBanner(doc, x, y, w, 'REMUNERATIVO');
+    y = drawCleanRows(doc, x, y, w, remItems, 128, 2.95);
   }
 
   const nrItems = (detalle.noRemunerativos?.items ?? []).filter((i) => i.monto !== 0);
   if (nrItems.length > 0) {
-    y = drawExcelSectionBand(doc, x, y, w, 'NO REMUNERATIVO');
-    y = drawExcelRows(doc, x, y, w, nrItems, 146, 3.05);
+    y = drawSectionBanner(doc, x, y, w, 'NO REMUNERATIVO');
+    y = drawCleanRows(doc, x, y, w, nrItems, 128, 2.95);
   }
 
   const descItems = (detalle.descuentos?.items ?? []).filter((i) => i.monto !== 0);
   if (descItems.length > 0) {
-    y = drawExcelSectionBand(doc, x, y, w, 'DESCUENTOS');
-    y = drawExcelRows(doc, x, y, w, descItems, 146, 3.05);
+    y = drawSectionBanner(doc, x, y, w, 'DESCUENTOS');
+    y = drawCleanRows(doc, x, y, w, descItems, 128, 2.95);
   }
 
   // R41-R42: COMPOSICIÓN SALARIAL + SUELDO NETO $
-  const compY = Math.max(y + 1, 139);
-  doc.setFillColor(246, 247, 249);
-  doc.setDrawColor(120);
-  doc.rect(x, compY, w, 4.4, 'FD');
+  const compY = Math.max(y + 0.5, 124);
+  doc.setFillColor(220, 230, 241);
+  doc.rect(x, compY, w, 4.2, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.5);
-  doc.setTextColor(30);
-  doc.text('COMPOSICIÓN SALARIAL:', x + 1.5, compY + 3);
+  doc.setFontSize(5.7);
+  doc.setTextColor(20);
+  doc.text('COMPOSICIÓN SALARIAL:', x + 1.5, compY + 2.9);
   doc.setFont('helvetica', 'normal');
   doc.text(
-    `Rem: ${formatARS(liquidacion.totalRemunerativo)}   |   No Rem: ${formatARS(
+    `Remunerativo: ${formatARS(liquidacion.totalRemunerativo)}   |   No Rem: ${formatARS(
       liquidacion.totalNoRemunerativo
     )}   |   Desc: ${formatARS(liquidacion.totalDescuentos)}`,
     x + w - 1.5,
-    compY + 3,
+    compY + 2.9,
     { align: 'right' }
   );
 
-  const netoY = drawExcelTotalBar(
-    doc,
-    x,
-    compY + 4.4,
-    w,
-    'SUELDO NETO $',
-    liquidacion.sueldoNeto,
-    true
-  );
+  const netoY = drawNavyBar(doc, x, compY + 4.2, w, 'SUELDO NETO $', liquidacion.sueldoNeto, true);
 
-  // R43-R47: Recibí + Depositado en + Fecha + Firma
-  let footY = netoY + 3.2;
+  // R43-R47: Recibí en letras + Depositado + Fecha + Espacio de Firma
+  const enLetras = `Recibí la suma de: ${numeroALetrasARS(liquidacion.sueldoNeto)}.`;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5.6);
-  doc.setTextColor(45);
-  doc.text(
-    `Recibí la suma de ${formatARS(liquidacion.sueldoNeto)} en concepto de haberes del período.`,
-    x,
-    footY
-  );
-  footY += 3.3;
+  doc.setFontSize(5.8);
+  doc.setTextColor(25);
+  const letrasLines = doc.splitTextToSize(enLetras, w - 4) as string[];
+  let footY = netoY + 3.2;
+  for (const line of letrasLines.slice(0, 2)) {
+    doc.text(line, x + 2, footY);
+    footY += 2.9;
+  }
+
+  const leftFooterY = footY + 0.8;
   doc.text(
     `Depositado en: ${empleado.banco || '-'}${empleado.cbu ? ` - CBU: ${empleado.cbu}` : ''}`,
-    x,
-    footY
+    x + 2,
+    leftFooterY
   );
-  footY += 3.3;
   const fechaPagoDate = new Date(liquidacion.fechaPago);
   const diaPago = String(fechaPagoDate.getUTCDate()).padStart(2, '0');
   const mesPago = (MESES_ES[fechaPagoDate.getUTCMonth()] ?? '').toUpperCase();
   const anioPago = fechaPagoDate.getUTCFullYear();
-  doc.text(`${empresa.provincia}, ${diaPago} de ${mesPago} ${anioPago}.`, x, footY);
+  doc.setFont('helvetica', 'italic');
+  doc.text(`${empresa.provincia}, ${diaPago} de ${mesPago} ${anioPago}.`, x + 2, leftFooterY + 3.4);
 
+  // Espacio amplio para firma a la derecha
+  const signLineY = leftFooterY + 8.6;
+  doc.setFont('helvetica', 'bold');
+  doc.setDrawColor(70);
+  doc.setLineWidth(0.22);
+  doc.line(x + w - 46, signLineY, x + w - 2, signLineY);
+  doc.setFontSize(5.8);
+  doc.text(signatureLabel, x + w - 24, signLineY + 3.1, { align: 'center' });
+
+  const bodyEndY = Math.max(signLineY + 4.5, 156);
+
+  // Caja exterior única englobando todo el recibo superior (igual al Excel)
   doc.setDrawColor(90);
-  doc.setLineWidth(0.2);
-  doc.line(x + w - 42, footY + 0.5, x + w - 2, footY + 0.5);
-  doc.setFontSize(5.4);
-  doc.text(signatureLabel, x + w - 22, footY + 3.3, { align: 'center' });
+  doc.setLineWidth(0.25);
+  doc.rect(x, topY, w, bodyEndY - topY);
 
-  // R48+: Gráfico circular "Costo total empleador" (igual al gráfico del Excel)
-  const chartBoxY = Math.max(footY + 5.5, 165);
-  const chartBoxH = 204 - chartBoxY;
-  if (chartBoxH >= 28) {
-    doc.setDrawColor(170);
-    doc.setLineWidth(0.2);
-    doc.rect(x, chartBoxY, w, chartBoxH);
+  // R48+: Detalle de la composición salarial | Costo total empleador (sin divisiones internas)
+  const boxY = bodyEndY + 0.8;
+  const boxH = 205.5 - boxY;
+  if (boxH >= 38) {
+    const leftW = w * 0.61;
+    const rightW = w - leftW;
+    const rightX = x + leftW;
+
+    doc.setFillColor(220, 230, 241);
+    doc.setDrawColor(90);
+    doc.setLineWidth(0.22);
+    doc.rect(x, boxY, leftW, 4.3, 'FD');
+    doc.rect(rightX, boxY, rightW, 4.3, 'FD');
+
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.2);
-    doc.setTextColor(25);
-    doc.text('Costo total empleador', x + 2.5, chartBoxY + 4.2);
+    doc.setFontSize(6.1);
+    doc.setTextColor(20);
+    doc.text('Detalle de la composición salarial', x + leftW / 2, boxY + 2.95, { align: 'center' });
+    doc.text('Costo total empleador', rightX + rightW / 2, boxY + 2.95, { align: 'center' });
 
-    const contribSipa = detalle.contribuciones?.contribucionSipa ?? 0;
-    const contribOs = detalle.contribuciones?.contribucionObraSocial ?? 0;
-    const art = detalle.contribuciones?.artYfep ?? 0;
-    const sindicato =
-      (detalle.descuentos?.sindicato ?? 0) +
-      (detalle.descuentos?.faecys ?? 0) +
+    const bodyY = boxY + 4.3;
+    const bodyH = boxH - 4.3;
+    doc.rect(x, bodyY, leftW, bodyH);
+    doc.rect(rightX, bodyY, rightW, bodyH);
+
+    const sindEmpl =
       (detalle.contribuciones?.inacap ?? 0) +
       (detalle.contribuciones?.seguroRetiro ?? 0) +
       (detalle.contribuciones?.seguroVidaCCT ?? 0);
-    const pami = detalle.descuentos?.ley19032 ?? 0;
-    const obraSocialTotal = (detalle.descuentos?.obraSocial ?? 0) + contribOs + (detalle.contribuciones?.contribucionOsecac ?? 0);
-    const segSocial = (detalle.descuentos?.jubilacion ?? 0) + contribSipa;
+    const sindTrab = (detalle.descuentos?.sindicato ?? 0) + (detalle.descuentos?.faecys ?? 0);
+    const sindTotal = sindEmpl + sindTrab;
+
+    const ssEmpl = detalle.contribuciones?.contribucionSipa ?? 0;
+    const ssTrab = detalle.descuentos?.jubilacion ?? 0;
+    const ssTotal = ssEmpl + ssTrab;
+
+    const osEmpl =
+      (detalle.contribuciones?.contribucionObraSocial ?? 0) +
+      (detalle.contribuciones?.contribucionOsecac ?? 0);
+    const osTrab = detalle.descuentos?.obraSocial ?? 0;
+    const osTotal = osEmpl + osTrab;
+
+    const inssjpTrab = detalle.descuentos?.ley19032 ?? 0;
+    const inssjpEmpl = 0;
+    const inssjpTotal = inssjpEmpl + inssjpTrab;
+
+    const artTotal = detalle.contribuciones?.artYfep ?? 0;
+    const scvoTotal = detalle.contribuciones?.scvo ?? 0;
+
+    const subColW = leftW / 2 - 4;
+    const c1X = x + 2;
+    const c2X = x + leftW / 2 + 2;
+
+    drawCompositionBlock(doc, c1X, bodyY + 3.8, subColW, 'Total Costo Sindical', sindTotal, sindEmpl, sindTrab);
+    drawCompositionBlock(doc, c1X, bodyY + 14.8, subColW, 'Total Seguridad Social', ssTotal, ssEmpl, ssTrab);
+    drawCompositionBlock(doc, c1X, bodyY + 25.8, subColW, 'Total Obra Social:', osTotal, osEmpl, osTrab);
+
+    drawCompositionBlock(doc, c2X, bodyY + 3.8, subColW, 'Total costo INSSJP:', inssjpTotal, inssjpEmpl, inssjpTrab);
+    drawCompositionBlock(doc, c2X, bodyY + 14.8, subColW, 'Total costo ART:', artTotal, artTotal);
+    drawCompositionBlock(doc, c2X, bodyY + 25.8, subColW, 'Total Costo SCVO:', scvoTotal, scvoTotal);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.0);
+    doc.setTextColor(60);
+    doc.text(
+      'Nota: Seguridad social del empleador incluye SIPA, FNE y Asignaciones Familiares',
+      c1X,
+      bodyY + bodyH - 1.5
+    );
 
     const slices: PieSlice[] = [
-      { label: 'Sueldo Neto', value: liquidacion.sueldoNeto, color: [59, 130, 246] },
-      { label: 'Seg. Social', value: segSocial, color: [245, 158, 11] },
-      { label: 'Obra Social', value: obraSocialTotal, color: [16, 185, 129] },
-      { label: 'Costo Sindical', value: sindicato, color: [139, 92, 246] },
-      { label: 'PAMI (INSSJP)', value: pami, color: [239, 68, 68] },
-      { label: 'ART / SCVO', value: art + (detalle.contribuciones?.scvo ?? 0), color: [100, 116, 139] }
+      { label: 'Sueldo Neto', value: liquidacion.sueldoNeto, color: [79, 129, 189] },
+      { label: 'Seg. Social Empl.', value: ssTotal, color: [192, 80, 77] },
+      { label: 'Costo Sindical', value: sindTotal, color: [155, 187, 89] },
+      { label: 'Obra Social', value: osTotal, color: [128, 100, 162] },
+      { label: 'PAMI', value: inssjpTotal, color: [75, 172, 198] },
+      { label: 'ART', value: artTotal, color: [247, 150, 70] }
     ];
 
-    const radius = Math.min(13.5, (chartBoxH - 8) / 2);
-    drawPieChart(
-      doc,
-      x + 20,
-      chartBoxY + 5.5 + radius,
-      radius,
-      slices,
-      x + 42,
-      chartBoxY + 9.5
-    );
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.3);
+    const legColW = (rightW - 4) / 2;
+    slices.forEach((s, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const lx = rightX + 2.5 + col * legColW;
+      const ly = bodyY + 3.8 + row * 3.3;
+      doc.setFillColor(s.color[0], s.color[1], s.color[2]);
+      doc.rect(lx, ly - 1.9, 2.0, 2.0, 'F');
+      doc.setTextColor(25);
+      doc.text(s.label, lx + 2.7, ly);
+    });
+
+    const chartTopY = bodyY + 13;
+    const availH = bodyY + bodyH - chartTopY - 1.5;
+    const radius = Math.max(8, Math.min(13.2, availH / 2, (rightW - 6) / 2));
+    drawPieChartOnly(doc, rightX + rightW / 2, chartTopY + availH / 2, radius, slices);
   }
 }
 
@@ -473,7 +591,7 @@ function renderReceiptPage(doc: jsPDF, input: PdfReceiptInput) {
   const halfWidth = pageWidth / 2;
 
   // Línea de corte central punteada
-  doc.setDrawColor(160);
+  doc.setDrawColor(140);
   doc.setLineDashPattern([2, 2], 0);
   doc.line(halfWidth, 5, halfWidth, pageHeight - 5);
   doc.setLineDashPattern([], 0);
