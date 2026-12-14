@@ -74,6 +74,15 @@ export function EmpresaDetail({
       (empresa.porcentajeSindicatoNoAfiliado * 100).toFixed(4)
     ),
     porcentajeFaecys: Number((empresa.porcentajeFaecys * 100).toFixed(4)),
+    nombrePresentismo: empresa.nombrePresentismo,
+    porcentajePresentismo: Number((empresa.porcentajePresentismo * 100).toFixed(4)),
+    seguroVidaModo: empresa.seguroVidaModo,
+    seguroVidaValor:
+      empresa.seguroVidaModo === 'PORCENTAJE'
+        ? Number((empresa.seguroVidaValor * 100).toFixed(4))
+        : empresa.seguroVidaValor,
+    seguroVidaEnQuincena1: empresa.seguroVidaEnQuincena1,
+    seguroVidaEnQuincena2: empresa.seguroVidaEnQuincena2,
     alicuotaArt: Number((empresa.alicuotaArt * 100).toFixed(4)),
     pagaSeguroVidaObligatorio: empresa.pagaSeguroVidaObligatorio,
     pagaSeguroVidaCCT: empresa.pagaSeguroVidaCCT,
@@ -121,6 +130,8 @@ export function EmpresaDetail({
     valor: 0,
     proporcionalDias: true,
     generaAdicionales: false,
+    aplicaQuincena1: true,
+    aplicaQuincena2: true,
     activo: true
   });
 
@@ -188,6 +199,8 @@ export function EmpresaDetail({
       valor: 25000,
       proporcionalDias: true,
       generaAdicionales: false,
+      aplicaQuincena1: true,
+      aplicaQuincena2: true,
       activo: true
     });
     setConceptoDialogOpen(true);
@@ -203,6 +216,8 @@ export function EmpresaDetail({
       valor: c.valor,
       proporcionalDias: c.proporcionalDias,
       generaAdicionales: c.generaAdicionales,
+      aplicaQuincena1: c.aplicaQuincena1,
+      aplicaQuincena2: c.aplicaQuincena2,
       activo: c.activo
     });
     setConceptoDialogOpen(true);
@@ -616,6 +631,83 @@ export function EmpresaDetail({
                     onValueChange={(v) => setEmpresaForm({ ...empresaForm, alicuotaArt: v })}
                   />
                 </div>
+                <div className='flex flex-col gap-1.5'>
+                  <Label>Nombre Asistencia / Presentismo</Label>
+                  <Input
+                    value={empresaForm.nombrePresentismo}
+                    onChange={(e) =>
+                      setEmpresaForm({ ...empresaForm, nombrePresentismo: e.target.value })
+                    }
+                  />
+                </div>
+                <div className='flex flex-col gap-1.5'>
+                  <Label>Asistencia / Presentismo (%)</Label>
+                  <NumericInput
+                    step='0.01'
+                    min={0}
+                    max={100}
+                    value={empresaForm.porcentajePresentismo}
+                    onValueChange={(v) =>
+                      setEmpresaForm({ ...empresaForm, porcentajePresentismo: v })
+                    }
+                  />
+                </div>
+                <div className='flex flex-col gap-1.5'>
+                  <Label>Seguro de Vida Empleado (Modo)</Label>
+                  <Select
+                    value={empresaForm.seguroVidaModo}
+                    onValueChange={(v) =>
+                      setEmpresaForm({
+                        ...empresaForm,
+                        seguroVidaModo: v as EmpresaFormValues['seguroVidaModo']
+                      })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value='GLOBAL'>Usar parámetro global</SelectItem>
+                      <SelectItem value='FIJO'>Monto fijo ($)</SelectItem>
+                      <SelectItem value='PORCENTAJE'>Porcentaje (%)</SelectItem>
+                      <SelectItem value='NINGUNO'>No descontar</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {(empresaForm.seguroVidaModo === 'FIJO' ||
+                  empresaForm.seguroVidaModo === 'PORCENTAJE') && (
+                  <div className='flex flex-col gap-1.5'>
+                    <Label>
+                      {empresaForm.seguroVidaModo === 'PORCENTAJE'
+                        ? 'Seguro de Vida (%)'
+                        : 'Seguro de Vida ($)'}
+                    </Label>
+                    <NumericInput
+                      step={empresaForm.seguroVidaModo === 'PORCENTAJE' ? '0.01' : '1'}
+                      min={0}
+                      value={empresaForm.seguroVidaValor}
+                      onValueChange={(v) =>
+                        setEmpresaForm({ ...empresaForm, seguroVidaValor: v })
+                      }
+                    />
+                  </div>
+                )}
+                <div className='grid gap-2 sm:col-span-2 sm:grid-cols-2'>
+                  <SwitchField
+                    label='Seguro Vida en 1ª Quincena'
+                    checked={empresaForm.seguroVidaEnQuincena1}
+                    onCheckedChange={(v) =>
+                      setEmpresaForm({ ...empresaForm, seguroVidaEnQuincena1: v })
+                    }
+                  />
+                  <SwitchField
+                    label='Seguro Vida en 2ª Quincena'
+                    checked={empresaForm.seguroVidaEnQuincena2}
+                    onCheckedChange={(v) =>
+                      setEmpresaForm({ ...empresaForm, seguroVidaEnQuincena2: v })
+                    }
+                  />
+                </div>
                 <div className='flex items-center justify-between rounded-md border px-3 py-2 sm:col-span-2'>
                   <span className='text-xs font-medium'>Empresa Activa</span>
                   <Switch
@@ -973,6 +1065,20 @@ export function EmpresaDetail({
                   }
                 />
               )}
+              <SwitchField
+                label='Aplica en 1ª Quincena'
+                checked={conceptoForm.aplicaQuincena1}
+                onCheckedChange={(v) =>
+                  setConceptoForm({ ...conceptoForm, aplicaQuincena1: v })
+                }
+              />
+              <SwitchField
+                label='Aplica en 2ª Quincena'
+                checked={conceptoForm.aplicaQuincena2}
+                onCheckedChange={(v) =>
+                  setConceptoForm({ ...conceptoForm, aplicaQuincena2: v })
+                }
+              />
               <SwitchField
                 label='Concepto Activo'
                 checked={conceptoForm.activo}

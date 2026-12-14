@@ -132,7 +132,9 @@ export async function getEmpleadosParaLiquidar(
     modoCalculo: c.modoCalculo,
     valor: Number(c.valor),
     proporcionalDias: c.proporcionalDias,
-    generaAdicionales: c.generaAdicionales
+    generaAdicionales: c.generaAdicionales,
+    aplicaQuincena1: c.aplicaQuincena1,
+    aplicaQuincena2: c.aplicaQuincena2
   }));
 
   const liqByEmp = new Map(liquidaciones.map((l) => [l.empleadoId, l]));
@@ -221,7 +223,9 @@ export async function emitirLiquidacionIndividual(
         modoCalculo: c.modoCalculo,
         valor: typeof ov?.valor === 'number' ? ov.valor : Number(c.valor),
         proporcionalDias: c.proporcionalDias,
-        generaAdicionales: c.generaAdicionales
+        generaAdicionales: c.generaAdicionales,
+        aplicaQuincena1: c.aplicaQuincena1,
+        aplicaQuincena2: c.aplicaQuincena2
       };
     });
 
@@ -238,6 +242,12 @@ export async function emitirLiquidacionIndividual(
       porcentajeSindicato: Number(empresa.porcentajeSindicato),
       porcentajeSindicatoNoAfiliado: Number(empresa.porcentajeSindicatoNoAfiliado),
       porcentajeFaecys: Number(empresa.porcentajeFaecys),
+      nombrePresentismo: empresa.nombrePresentismo,
+      porcentajePresentismo: Number(empresa.porcentajePresentismo),
+      seguroVidaModo: empresa.seguroVidaModo,
+      seguroVidaValor: Number(empresa.seguroVidaValor),
+      seguroVidaEnQuincena1: empresa.seguroVidaEnQuincena1,
+      seguroVidaEnQuincena2: empresa.seguroVidaEnQuincena2,
       alicuotaArt: Number(empresa.alicuotaArt),
       pagaSeguroVidaObligatorio: empresa.pagaSeguroVidaObligatorio,
       pagaSeguroVidaCCT: empresa.pagaSeguroVidaCCT,

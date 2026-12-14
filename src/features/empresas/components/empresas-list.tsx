@@ -42,6 +42,12 @@ const INITIAL_FORM: EmpresaFormValues = {
   porcentajeSindicato: EMPRESA_REGLAS_DEFAULTS.porcentajeSindicato * 100,
   porcentajeSindicatoNoAfiliado: EMPRESA_REGLAS_DEFAULTS.porcentajeSindicatoNoAfiliado * 100,
   porcentajeFaecys: EMPRESA_REGLAS_DEFAULTS.porcentajeFaecys * 100,
+  nombrePresentismo: EMPRESA_REGLAS_DEFAULTS.nombrePresentismo,
+  porcentajePresentismo: Number((EMPRESA_REGLAS_DEFAULTS.porcentajePresentismo * 100).toFixed(2)),
+  seguroVidaModo: EMPRESA_REGLAS_DEFAULTS.seguroVidaModo,
+  seguroVidaValor: EMPRESA_REGLAS_DEFAULTS.seguroVidaValor,
+  seguroVidaEnQuincena1: EMPRESA_REGLAS_DEFAULTS.seguroVidaEnQuincena1,
+  seguroVidaEnQuincena2: EMPRESA_REGLAS_DEFAULTS.seguroVidaEnQuincena2,
   alicuotaArt: EMPRESA_REGLAS_DEFAULTS.alicuotaArt * 100,
   pagaSeguroVidaObligatorio: EMPRESA_REGLAS_DEFAULTS.pagaSeguroVidaObligatorio,
   pagaSeguroVidaCCT: EMPRESA_REGLAS_DEFAULTS.pagaSeguroVidaCCT,
@@ -203,6 +209,25 @@ export function EmpresasList({ empresas }: { empresas: EmpresaDTO[] }) {
                     max={100}
                     value={form.alicuotaArt}
                     onValueChange={(v) => setForm({ ...form, alicuotaArt: v })}
+                  />
+                </div>
+                <div className='flex flex-col gap-1.5'>
+                  <Label htmlFor='nombrePresentismo'>Nombre Presentismo</Label>
+                  <Input
+                    id='nombrePresentismo'
+                    value={form.nombrePresentismo}
+                    onChange={(e) => setForm({ ...form, nombrePresentismo: e.target.value })}
+                  />
+                </div>
+                <div className='flex flex-col gap-1.5'>
+                  <Label htmlFor='porcentajePresentismo'>Presentismo (%)</Label>
+                  <NumericInput
+                    id='porcentajePresentismo'
+                    step='0.01'
+                    min={0}
+                    max={100}
+                    value={form.porcentajePresentismo}
+                    onValueChange={(v) => setForm({ ...form, porcentajePresentismo: v })}
                   />
                 </div>
               </div>

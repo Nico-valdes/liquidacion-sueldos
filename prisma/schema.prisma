@@ -41,6 +41,13 @@ enum TipoLiquidacion {
   FINAL
 }
 
+enum SeguroVidaModo {
+  GLOBAL
+  FIJO
+  PORCENTAJE
+  NINGUNO
+}
+
 model Empresa {
   id                            String        @id @default(cuid())
   userId                        String
@@ -52,8 +59,14 @@ model Empresa {
   nombreSindicato               String        @default("Sindicato Empleados de Comercio")
   porcentajeSindicato           Decimal       @default(0.03)
   porcentajeSindicatoNoAfiliado Decimal       @default(0.02)
-  porcentajeFaecys              Decimal       @default(0.005)
-  alicuotaArt                   Decimal       @default(0.03)
+  porcentajeFaecys              Decimal        @default(0.005)
+  nombrePresentismo             String         @default("Adicional por asistencia y puntualidad")
+  porcentajePresentismo         Decimal        @default(0.083333)
+  seguroVidaModo                SeguroVidaModo @default(GLOBAL)
+  seguroVidaValor               Decimal        @default(0)
+  seguroVidaEnQuincena1         Boolean        @default(true)
+  seguroVidaEnQuincena2         Boolean        @default(true)
+  alicuotaArt                   Decimal        @default(0.03)
   pagaSeguroVidaObligatorio     Boolean       @default(true)
   pagaSeguroVidaCCT             Boolean       @default(true)
   pagaSeguroRetiro              Boolean       @default(true)
@@ -115,6 +128,8 @@ model ConceptoEmpresa {
   valor              Decimal
   proporcionalDias   Boolean             @default(true)
   generaAdicionales  Boolean             @default(false)
+  aplicaQuincena1    Boolean             @default(true)
+  aplicaQuincena2    Boolean             @default(true)
   activo             Boolean             @default(true)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt

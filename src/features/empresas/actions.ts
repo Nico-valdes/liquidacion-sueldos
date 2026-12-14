@@ -23,6 +23,12 @@ export interface EmpresaDTO {
   porcentajeSindicato: number;
   porcentajeSindicatoNoAfiliado: number;
   porcentajeFaecys: number;
+  nombrePresentismo: string;
+  porcentajePresentismo: number;
+  seguroVidaModo: 'GLOBAL' | 'FIJO' | 'PORCENTAJE' | 'NINGUNO';
+  seguroVidaValor: number;
+  seguroVidaEnQuincena1: boolean;
+  seguroVidaEnQuincena2: boolean;
   alicuotaArt: number;
   pagaSeguroVidaObligatorio: boolean;
   pagaSeguroVidaCCT: boolean;
@@ -70,6 +76,8 @@ export interface ConceptoEmpresaDTO {
   valor: number;
   proporcionalDias: boolean;
   generaAdicionales: boolean;
+  aplicaQuincena1: boolean;
+  aplicaQuincena2: boolean;
   activo: boolean;
 }
 
@@ -84,6 +92,12 @@ function mapEmpresa(e: {
   porcentajeSindicato: unknown;
   porcentajeSindicatoNoAfiliado: unknown;
   porcentajeFaecys: unknown;
+  nombrePresentismo: string;
+  porcentajePresentismo: unknown;
+  seguroVidaModo: 'GLOBAL' | 'FIJO' | 'PORCENTAJE' | 'NINGUNO';
+  seguroVidaValor: unknown;
+  seguroVidaEnQuincena1: boolean;
+  seguroVidaEnQuincena2: boolean;
   alicuotaArt: unknown;
   pagaSeguroVidaObligatorio: boolean;
   pagaSeguroVidaCCT: boolean;
@@ -105,6 +119,12 @@ function mapEmpresa(e: {
     porcentajeSindicato: Number(e.porcentajeSindicato),
     porcentajeSindicatoNoAfiliado: Number(e.porcentajeSindicatoNoAfiliado),
     porcentajeFaecys: Number(e.porcentajeFaecys),
+    nombrePresentismo: e.nombrePresentismo,
+    porcentajePresentismo: Number(e.porcentajePresentismo),
+    seguroVidaModo: e.seguroVidaModo,
+    seguroVidaValor: Number(e.seguroVidaValor),
+    seguroVidaEnQuincena1: e.seguroVidaEnQuincena1,
+    seguroVidaEnQuincena2: e.seguroVidaEnQuincena2,
     alicuotaArt: Number(e.alicuotaArt),
     pagaSeguroVidaObligatorio: e.pagaSeguroVidaObligatorio,
     pagaSeguroVidaCCT: e.pagaSeguroVidaCCT,
@@ -189,6 +209,8 @@ export async function getEmpresaDetalle(id: string): Promise<{
       valor: Number(c.valor),
       proporcionalDias: c.proporcionalDias,
       generaAdicionales: c.generaAdicionales,
+      aplicaQuincena1: c.aplicaQuincena1,
+      aplicaQuincena2: c.aplicaQuincena2,
       activo: c.activo
     }))
   };
@@ -211,6 +233,11 @@ export async function createEmpresa(
         porcentajeSindicato: parsed.data.porcentajeSindicato / 100,
         porcentajeSindicatoNoAfiliado: parsed.data.porcentajeSindicatoNoAfiliado / 100,
         porcentajeFaecys: parsed.data.porcentajeFaecys / 100,
+        porcentajePresentismo: parsed.data.porcentajePresentismo / 100,
+        seguroVidaValor:
+          parsed.data.seguroVidaModo === 'PORCENTAJE'
+            ? parsed.data.seguroVidaValor / 100
+            : parsed.data.seguroVidaValor,
         alicuotaArt: parsed.data.alicuotaArt / 100
       }
     });
@@ -246,6 +273,11 @@ export async function updateEmpresa(
         porcentajeSindicato: parsed.data.porcentajeSindicato / 100,
         porcentajeSindicatoNoAfiliado: parsed.data.porcentajeSindicatoNoAfiliado / 100,
         porcentajeFaecys: parsed.data.porcentajeFaecys / 100,
+        porcentajePresentismo: parsed.data.porcentajePresentismo / 100,
+        seguroVidaValor:
+          parsed.data.seguroVidaModo === 'PORCENTAJE'
+            ? parsed.data.seguroVidaValor / 100
+            : parsed.data.seguroVidaValor,
         alicuotaArt: parsed.data.alicuotaArt / 100
       }
     });
@@ -376,6 +408,8 @@ export async function upsertConceptoEmpresa(
     valor: parsed.data.valor,
     proporcionalDias: parsed.data.proporcionalDias,
     generaAdicionales: parsed.data.generaAdicionales,
+    aplicaQuincena1: parsed.data.aplicaQuincena1,
+    aplicaQuincena2: parsed.data.aplicaQuincena2,
     activo: parsed.data.activo
   };
 

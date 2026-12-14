@@ -25,6 +25,12 @@ export interface EmpresaPayrollRules {
   porcentajeSindicato: number;
   porcentajeSindicatoNoAfiliado: number;
   porcentajeFaecys: number;
+  nombrePresentismo?: string;
+  porcentajePresentismo?: number;
+  seguroVidaModo?: 'GLOBAL' | 'FIJO' | 'PORCENTAJE' | 'NINGUNO';
+  seguroVidaValor?: number;
+  seguroVidaEnQuincena1?: boolean;
+  seguroVidaEnQuincena2?: boolean;
   alicuotaArt: number;
   pagaSeguroVidaObligatorio: boolean;
   pagaSeguroVidaCCT: boolean;
@@ -42,6 +48,8 @@ export interface ConceptoEmpresaRule {
   valor: number;
   proporcionalDias: boolean;
   generaAdicionales: boolean;
+  aplicaQuincena1?: boolean;
+  aplicaQuincena2?: boolean;
 }
 
 export interface EmpleadoPayrollData {
@@ -197,6 +205,8 @@ export interface PayrollDetalleJson {
     nombreSindicato: string;
     porcentajeSindicato: number;
     porcentajeFaecys: number;
+    nombrePresentismo?: string;
+    porcentajePresentismo?: number;
     alicuotaArt: number;
     jubilacion: number;
     ley19032: number;
@@ -358,7 +368,15 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
   const redondearNeto = Boolean(input.novedades?.redondearNeto ?? false);
   const observaciones = (input.novedades?.observaciones ?? '').trim();
   const conceptosExtra = input.conceptosExtra ?? [];
-  const conceptosEmpresa = input.conceptosEmpresa ?? [];
+  const conceptosEmpresa = (input.conceptosEmpresa ?? []).filter((c) => {
+    if (tipoLiquidacion === 'QUINCENA_1' && c.aplicaQuincena1 === false) return false;
+    if (tipoLiquidacion === 'QUINCENA_2' && c.aplicaQuincena2 === false) return false;
+    return true;
+  });
+
+  const tasaPresentismo = Math.max(0, Number(empresa.porcentajePresentismo ?? 1 / 12));
+  const nombrePresentismo =
+    empresa.nombrePresentismo?.trim() || 'Adicional por asistencia y puntualidad';
 
   const proporcionDias = diasTrabajados / DIAS_MES_ESTANDAR;
   const aniosAntiguedad = calcularAniosAntiguedad(empleado.fechaIngreso, periodo);
@@ -369,7 +387,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     ? round2(empleado.sueldoBasico * 200)
     : empleado.sueldoBasico;
   const antiguedadMensualRef = round2(basicoMensualRef * tasaAntiguedad);
-  const presentismoMensualRef = round2((basicoMensualRef + antiguedadMensualRef) / 12);
+  const presentismoMensualRef = round2((basicoMensualRef + antiguedadMensualRef) * tasaPresentismo);
   const mejorRemuneracionDefault = round2(
     basicoMensualRef + antiguedadMensualRef + presentismoMensualRef
   );
@@ -427,7 +445,8 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
       ? round2(basico * tasaAntiguedad)
       : round2(empleado.sueldoBasico * tasaAntiguedad);
     const basePresentismo = round2(basico + antiguedad);
-    presentismo = pierdePresentismo ? 0 : round2(basePresentismo / 12);
+    presentismo =
+      pierdePresentismo || tasaPresentismo <= 0 ? 0 : round2(basePresentismo * tasaPresentismo);
 
     feriados =
       feriadosTrabajados > 0
@@ -463,12 +482,10 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
       },
       {
         codigo: 'REM_PRESENTISMO',
-        descripcion: pierdePresentismo
-          ? 'Asistencia y puntualidad (Perdido)'
-          : 'Adicional por asistencia y puntualidad',
+        descripcion: pierdePresentismo ? `${nombrePresentismo} (Perdido)` : nombrePresentismo,
         base: basePresentismo,
-        unidad: pierdePresentismo ? '0%' : '8,33%',
-        tasa: pierdePresentismo ? 0 : 1 / 12,
+        unidad: pierdePresentismo ? '0%' : fmtPctUnit(tasaPresentismo),
+        tasa: pierdePresentismo ? 0 : tasaPresentismo,
         monto: presentismo
       }
     );
@@ -585,9 +602,10 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
       const label1 = parametros.ACUERDO_NR_1_ETIQUETA || 'Acuerdo No Remunerativo 1';
       acuerdo1 = round2(parametros.ACUERDO_NR_1 * proporcionDias);
       acuerdo1Antiguedad = round2(acuerdo1 * tasaAntiguedad);
-      acuerdo1Presentismo = pierdePresentismo
-        ? 0
-        : round2((acuerdo1 + acuerdo1Antiguedad) / 12);
+      acuerdo1Presentismo =
+        pierdePresentismo || tasaPresentismo <= 0
+          ? 0
+          : round2((acuerdo1 + acuerdo1Antiguedad) * tasaPresentismo);
       nrItems.push(
         {
           codigo: 'NR_ACUERDO_1',
@@ -609,8 +627,8 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
           codigo: 'NR_ACUERDO_1_PRES',
           descripcion: `Asistencia s/ ${label1}`,
           base: round2(acuerdo1 + acuerdo1Antiguedad),
-          unidad: pierdePresentismo ? '0%' : '8,33%',
-          tasa: pierdePresentismo ? 0 : 1 / 12,
+          unidad: pierdePresentismo ? '0%' : fmtPctUnit(tasaPresentismo),
+          tasa: pierdePresentismo ? 0 : tasaPresentismo,
           monto: acuerdo1Presentismo
         }
       );
@@ -620,9 +638,10 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
       const label2 = parametros.ACUERDO_NR_2_ETIQUETA || 'Acuerdo No Remunerativo 2';
       acuerdo2 = round2(parametros.ACUERDO_NR_2 * proporcionDias);
       acuerdo2Antiguedad = round2(acuerdo2 * tasaAntiguedad);
-      acuerdo2Presentismo = pierdePresentismo
-        ? 0
-        : round2((acuerdo2 + acuerdo2Antiguedad) / 12);
+      acuerdo2Presentismo =
+        pierdePresentismo || tasaPresentismo <= 0
+          ? 0
+          : round2((acuerdo2 + acuerdo2Antiguedad) * tasaPresentismo);
       nrItems.push(
         {
           codigo: 'NR_ACUERDO_2',
@@ -644,8 +663,8 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
           codigo: 'NR_ACUERDO_2_PRES',
           descripcion: `Asistencia s/ ${label2}`,
           base: round2(acuerdo2 + acuerdo2Antiguedad),
-          unidad: pierdePresentismo ? '0%' : '8,33%',
-          tasa: pierdePresentismo ? 0 : 1 / 12,
+          unidad: pierdePresentismo ? '0%' : fmtPctUnit(tasaPresentismo),
+          tasa: pierdePresentismo ? 0 : tasaPresentismo,
           monto: acuerdo2Presentismo
         }
       );
@@ -684,7 +703,10 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
 
         if (ce.generaAdicionales) {
           const antCe = round2(baseMonto * tasaAntiguedad);
-          const presCe = pierdePresentismo ? 0 : round2((baseMonto + antCe) / 12);
+          const presCe =
+            pierdePresentismo || tasaPresentismo <= 0
+              ? 0
+              : round2((baseMonto + antCe) * tasaPresentismo);
           empNRMonto = round2(empNRMonto + antCe + presCe);
           if (antCe > 0) {
             nrItems.push({
@@ -700,7 +722,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
               codigo: `EMP_NR_${ce.id}_PRES`,
               descripcion: `Asistencia s/ ${ce.nombre}`,
               base: round2(baseMonto + antCe),
-              unidad: '8,33%',
+              unidad: fmtPctUnit(tasaPresentismo),
               monto: presCe
             });
           }
@@ -808,10 +830,24 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
   const faecys =
     empresa.porcentajeFaecys > 0 ? round2(baseBrutaAportes * empresa.porcentajeFaecys) : 0;
 
-  const seguroVidaEmpleado =
-    tipoLiquidacion === 'SAC' || tipoLiquidacion === 'VACACIONES'
-      ? 0
-      : round2(parametros.SEGURO_VIDA_EMPLEADO);
+  const seguroVidaModo = empresa.seguroVidaModo ?? 'GLOBAL';
+  const seguroVidaValor = Math.max(0, Number(empresa.seguroVidaValor ?? 0));
+  const aplicaSeguroVidaEnPeriodo =
+    tipoLiquidacion !== 'SAC' &&
+    tipoLiquidacion !== 'VACACIONES' &&
+    (tipoLiquidacion !== 'QUINCENA_1' || (empresa.seguroVidaEnQuincena1 ?? true)) &&
+    (tipoLiquidacion !== 'QUINCENA_2' || (empresa.seguroVidaEnQuincena2 ?? true));
+
+  let seguroVidaEmpleado = 0;
+  if (aplicaSeguroVidaEnPeriodo && seguroVidaModo !== 'NINGUNO') {
+    if (seguroVidaModo === 'FIJO') {
+      seguroVidaEmpleado = round2(seguroVidaValor);
+    } else if (seguroVidaModo === 'PORCENTAJE') {
+      seguroVidaEmpleado = round2(baseBrutaAportes * seguroVidaValor);
+    } else {
+      seguroVidaEmpleado = round2(parametros.SEGURO_VIDA_EMPLEADO);
+    }
+  }
   const fondoComunEmpleado =
     tipoLiquidacion === 'SAC' || tipoLiquidacion === 'VACACIONES'
       ? 0
@@ -858,9 +894,9 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
   let sueldoNeto = round2(totalRemunerativo + totalNoRemunerativo - totalDescuentos);
   let ajusteRedondeo = 0;
   if (redondearNeto) {
-    const netoRedondeado = Math.round(sueldoNeto);
+    const netoRedondeado = Math.ceil(sueldoNeto);
     ajusteRedondeo = round2(netoRedondeado - sueldoNeto);
-    if (ajusteRedondeo !== 0) {
+    if (ajusteRedondeo > 0) {
       remItems.push({
         codigo: 'REM_REDONDEO',
         descripcion: 'Redondeo al entero',
@@ -937,8 +973,9 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     descItems.push({
       codigo: 'DESC_SEGURO_VIDA',
       descripcion: 'Seguro de Vida',
-      base: seguroVidaEmpleado,
-      unidad: 'Fijo',
+      base: seguroVidaModo === 'PORCENTAJE' ? baseBrutaAportes : seguroVidaEmpleado,
+      unidad: seguroVidaModo === 'PORCENTAJE' ? fmtPctUnit(seguroVidaValor) : 'Fijo',
+      tasa: seguroVidaModo === 'PORCENTAJE' ? seguroVidaValor : undefined,
       monto: seguroVidaEmpleado
     });
   }
@@ -1122,7 +1159,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
         horasExtras50Monto,
         horasExtras100Monto,
         extrasMonto: round2(empRemMonto + extrasRemMonto),
-        items: remItems
+        items: remItems.filter((item) => item.monto !== 0)
       },
       noRemunerativos: {
         aplica: empresa.aplicaAcuerdosNoRemunerativos,
@@ -1133,7 +1170,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
         acuerdo2Antiguedad,
         acuerdo2Presentismo,
         extrasMonto: round2(empNRMonto + extrasNRMonto),
-        items: nrItems
+        items: nrItems.filter((item) => item.monto !== 0)
       },
       descuentos: {
         jubilacion,
@@ -1144,7 +1181,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
         seguroVidaEmpleado,
         fondoComunEmpleado,
         extrasMonto: round2(empDescMonto + extrasDescMonto),
-        items: descItems
+        items: descItems.filter((item) => item.monto !== 0)
       },
       contribuciones: {
         artYfep,
@@ -1156,12 +1193,14 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
         seguroRetiro,
         seguroVidaCCT,
         subTotal: subTotalContribuciones,
-        items: contribItems
+        items: contribItems.filter((item) => item.monto !== 0)
       },
       tasasAplicadas: {
         nombreSindicato: empresa.nombreSindicato,
         porcentajeSindicato: tasaSindicatoAplicada,
         porcentajeFaecys: empresa.porcentajeFaecys,
+        nombrePresentismo,
+        porcentajePresentismo: tasaPresentismo,
         alicuotaArt: empresa.alicuotaArt,
         jubilacion: parametros.JUBILACION,
         ley19032: parametros.LEY_19032,

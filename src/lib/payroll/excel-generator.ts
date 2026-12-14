@@ -22,6 +22,8 @@ export interface ExcelReceiptInput {
     porcentajeSindicato: unknown;
     porcentajeSindicatoNoAfiliado?: unknown;
     porcentajeFaecys: unknown;
+    nombrePresentismo?: string;
+    porcentajePresentismo?: unknown;
     alicuotaArt: unknown;
     pagaSeguroVidaObligatorio: boolean;
     pagaSeguroVidaCCT: boolean;
@@ -125,16 +127,25 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
   const periodoDate = new Date(Date.UTC(year, month - 1, 1));
 
   // Identificar conceptos extra dinámicos fuera de las filas base de la plantilla
-  const extraRem: PayrollConceptoLine[] = detalle.remunerativos.items.slice(3);
+  const extraRem: PayrollConceptoLine[] = detalle.remunerativos.items.filter(
+    (item) =>
+      item.monto !== 0 &&
+      item.codigo !== 'REM_BASICO' &&
+      item.codigo !== 'REM_ANTIGUEDAD' &&
+      item.codigo !== 'REM_PRESENTISMO'
+  );
   const extraNR: PayrollConceptoLine[] = detalle.noRemunerativos.items.filter(
-    (item) => item.codigo.startsWith('EMP_NR_') || item.codigo.startsWith('NR_EXTRA_')
+    (item) =>
+      item.monto !== 0 &&
+      (item.codigo.startsWith('EMP_NR_') || item.codigo.startsWith('NR_EXTRA_'))
   );
   const extraDesc: PayrollConceptoLine[] = detalle.descuentos.items.filter(
     (item) =>
-      item.codigo === 'DESC_SEGURO_VIDA' ||
-      item.codigo === 'DESC_FONDO_COMUN' ||
-      item.codigo.startsWith('EMP_DESC_') ||
-      item.codigo.startsWith('DESC_EXTRA_')
+      item.monto !== 0 &&
+      (item.codigo === 'DESC_SEGURO_VIDA' ||
+        item.codigo === 'DESC_FONDO_COMUN' ||
+        item.codigo.startsWith('EMP_DESC_') ||
+        item.codigo.startsWith('DESC_EXTRA_'))
   );
 
   const nRem = extraRem.length;
@@ -271,26 +282,44 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
   setVal(sheet, 'F15', scvoMonto);
   setVal(sheet, 'G15', scvoMonto);
   setVal(sheet, 'H15', scvoMonto);
+  if (scvoMonto === 0) sheet.getRow(15).hidden = true;
 
-  setVal(
-    sheet,
-    'F17',
-    empresa.pagaContribucionOsecac ? detalle.contribuciones.contribucionOsecac : 0
-  );
-  setVal(sheet, 'F18', empresa.pagaInacap ? detalle.contribuciones.inacap : 0);
-  setVal(
-    sheet,
-    'F19',
-    empresa.pagaSeguroRetiro ? detalle.tasasAplicadas.alicuotaSeguroRetiro : 0
-  );
-  setVal(sheet, 'F20', empresa.pagaSeguroVidaCCT ? detalle.contribuciones.seguroVidaCCT : 0);
+  const osecacMonto = empresa.pagaContribucionOsecac
+    ? detalle.contribuciones.contribucionOsecac
+    : 0;
+  setVal(sheet, 'F17', osecacMonto);
+  if (osecacMonto === 0) sheet.getRow(17).hidden = true;
+
+  const inacapMonto = empresa.pagaInacap ? detalle.contribuciones.inacap : 0;
+  setVal(sheet, 'F18', inacapMonto);
+  if (inacapMonto === 0) sheet.getRow(18).hidden = true;
+
+  const retiroTasa = empresa.pagaSeguroRetiro ? detalle.tasasAplicadas.alicuotaSeguroRetiro : 0;
+  setVal(sheet, 'F19', retiroTasa);
+  if (retiroTasa === 0 || detalle.contribuciones.seguroRetiro === 0) {
+    sheet.getRow(19).hidden = true;
+  }
+
+  const vidaCctMonto = empresa.pagaSeguroVidaCCT ? detalle.contribuciones.seguroVidaCCT : 0;
+  setVal(sheet, 'F20', vidaCctMonto);
+  if (vidaCctMonto === 0) sheet.getRow(20).hidden = true;
 
   // Haberes Remunerativos base (Filas 25-27)
   const sueldoBasico = Number(empleado.sueldoBasico);
   const esJornalHora = empleado.modalidadPago === 'JORNAL_HORA';
   const pierdePres = detalle.novedades?.pierdePresentismo ?? false;
+  const tasaPresentismo = pierdePres
+    ? 0
+    : Number(
+        detalle.tasasAplicadas.porcentajePresentismo ?? empresa.porcentajePresentismo ?? 1 / 12
+      );
+  const nombrePresentismo =
+    detalle.tasasAplicadas.nombrePresentismo ??
+    empresa.nombrePresentismo ??
+    'Adicional por asistencia y puntualidad';
+
   if (esJornalHora) {
-    const basicoLine = detalle.remunerativos.items[0];
+    const basicoLine = detalle.remunerativos.items.find((i) => i.codigo === 'REM_BASICO');
     const horasMatch = /(\d+(?:\.\d+)?)/.exec(basicoLine?.unidad ?? '200');
     const horas = horasMatch ? Number(horasMatch[1]) : 200;
     setVal(sheet, 'A25', 'Horas Trabajadas (Jornal)');
@@ -305,7 +334,12 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
     setVal(sheet, 'H25', sueldoBasico);
   }
   setVal(sheet, 'F26', detalle.aniosAntiguedad * 0.01);
-  setVal(sheet, 'F27', pierdePres ? 0 : 1 / 12);
+  setVal(sheet, 'A27', nombrePresentismo);
+  setVal(sheet, 'F27', tasaPresentismo);
+
+  if (detalle.remunerativos.basico === 0) sheet.getRow(25).hidden = true;
+  if (detalle.remunerativos.antiguedad === 0) sheet.getRow(26).hidden = true;
+  if (detalle.remunerativos.presentismo === 0) sheet.getRow(27).hidden = true;
 
   // Haberes No Remunerativos base (Filas 29-34 mapeadas)
   const r29 = mapRow(29);
@@ -328,13 +362,20 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
   setVal(sheet, `G${r29}`, acuerdo1Full);
   setVal(sheet, `H${r29}`, acuerdo1Full);
   setVal(sheet, `F${r30}`, detalle.aniosAntiguedad * 0.01);
-  setVal(sheet, `F${r31}`, pierdePres ? 0 : 1 / 12);
+  setVal(sheet, `F${r31}`, tasaPresentismo);
 
   setVal(sheet, `F${r32}`, aplicaNR ? liquidacion.diasTrabajados : 0);
   setVal(sheet, `G${r32}`, acuerdo2Full);
   setVal(sheet, `H${r32}`, acuerdo2Full);
   setVal(sheet, `F${r33}`, detalle.aniosAntiguedad * 0.01);
-  setVal(sheet, `F${r34}`, pierdePres ? 0 : 1 / 12);
+  setVal(sheet, `F${r34}`, tasaPresentismo);
+
+  if (detalle.noRemunerativos.acuerdo1 === 0) sheet.getRow(r29).hidden = true;
+  if (detalle.noRemunerativos.acuerdo1Antiguedad === 0) sheet.getRow(r30).hidden = true;
+  if (detalle.noRemunerativos.acuerdo1Presentismo === 0) sheet.getRow(r31).hidden = true;
+  if (detalle.noRemunerativos.acuerdo2 === 0) sheet.getRow(r32).hidden = true;
+  if (detalle.noRemunerativos.acuerdo2Antiguedad === 0) sheet.getRow(r33).hidden = true;
+  if (detalle.noRemunerativos.acuerdo2Presentismo === 0) sheet.getRow(r34).hidden = true;
 
   // Descuentos al Trabajador base (Filas 36-40 mapeadas)
   const r36 = mapRow(36);
@@ -347,15 +388,20 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
   setVal(sheet, `F${r37}`, detalle.tasasAplicadas.ley19032);
   setVal(sheet, `F${r38}`, detalle.tasasAplicadas.obraSocial);
   setVal(sheet, `A${r39}`, empresa.nombreSindicato);
-  setVal(
-    sheet,
-    `F${r39}`,
+  const tasaSindicato =
     detalle.tasasAplicadas.porcentajeSindicato ??
-      (empleado.afiliadoSindicato
-        ? Number(empresa.porcentajeSindicato)
-        : Number(empresa.porcentajeSindicatoNoAfiliado ?? 0))
-  );
-  setVal(sheet, `F${r40}`, Number(empresa.porcentajeFaecys));
+    (empleado.afiliadoSindicato
+      ? Number(empresa.porcentajeSindicato)
+      : Number(empresa.porcentajeSindicatoNoAfiliado ?? 0));
+  setVal(sheet, `F${r39}`, tasaSindicato);
+  const tasaFaecys = Number(empresa.porcentajeFaecys);
+  setVal(sheet, `F${r40}`, tasaFaecys);
+
+  if (detalle.descuentos.jubilacion === 0) sheet.getRow(r36).hidden = true;
+  if (detalle.descuentos.ley19032 === 0) sheet.getRow(r37).hidden = true;
+  if (detalle.descuentos.obraSocial === 0) sheet.getRow(r38).hidden = true;
+  if (detalle.descuentos.sindicato === 0) sheet.getRow(r39).hidden = true;
+  if (detalle.descuentos.faecys === 0) sheet.getRow(r40).hidden = true;
 
   // Pie de recibo (Filas 45-46 mapeadas)
   const r45 = mapRow(45);

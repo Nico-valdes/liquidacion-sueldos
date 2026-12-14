@@ -14,6 +14,12 @@ export const empresaSchema = z.object({
   porcentajeSindicato: z.coerce.number().min(0).max(100),
   porcentajeSindicatoNoAfiliado: z.coerce.number().min(0).max(100),
   porcentajeFaecys: z.coerce.number().min(0).max(100),
+  nombrePresentismo: z.string().trim().min(2, 'Ingresá el nombre del presentismo'),
+  porcentajePresentismo: z.coerce.number().min(0).max(100),
+  seguroVidaModo: z.enum(['GLOBAL', 'FIJO', 'PORCENTAJE', 'NINGUNO']).default('GLOBAL'),
+  seguroVidaValor: z.coerce.number().min(0),
+  seguroVidaEnQuincena1: z.boolean().default(true),
+  seguroVidaEnQuincena2: z.boolean().default(true),
   alicuotaArt: z.coerce.number().min(0).max(100),
   pagaSeguroVidaObligatorio: z.boolean(),
   pagaSeguroVidaCCT: z.boolean(),
@@ -59,6 +65,8 @@ export const conceptoEmpresaSchema = z.object({
   valor: z.coerce.number().min(0, 'El valor no puede ser negativo'),
   proporcionalDias: z.boolean().default(true),
   generaAdicionales: z.boolean().default(false),
+  aplicaQuincena1: z.boolean().default(true),
+  aplicaQuincena2: z.boolean().default(true),
   activo: z.boolean().default(true)
 });
 
