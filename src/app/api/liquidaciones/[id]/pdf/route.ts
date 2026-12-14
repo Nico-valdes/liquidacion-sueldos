@@ -33,6 +33,7 @@ export async function GET(
       totalNoRemunerativo: Number(liq.totalNoRemunerativo),
       totalDescuentos: Number(liq.totalDescuentos),
       sueldoNeto: Number(liq.sueldoNeto),
+      costoTotalEmpleador: Number(liq.costoTotalEmpleador),
       detalle: liq.detalleJson as unknown as PayrollDetalleJson
     }
   });
