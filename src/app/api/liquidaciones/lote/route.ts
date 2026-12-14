@@ -46,7 +46,10 @@ export async function GET(req: Request) {
       }
     });
     const safeApellido = liq.empleado.apellido.replace(/[^a-zA-Z0-9_-]/g, '_');
-    zip.file(`recibo_${liq.periodo}_${liq.empleado.legajo}_${safeApellido}.xlsx`, buffer);
+    zip.file(
+      `recibo_${liq.periodo}_${liq.tipoLiquidacion}_${liq.empleado.legajo}_${safeApellido}.xlsx`,
+      buffer
+    );
   }
 
   const zipBytes = await zip.generateAsync({ type: 'uint8array' });

@@ -140,6 +140,24 @@ model ConceptoEmpresa {
   @@index([userId, empresaId])
 }
 
+model ConceptoGlobal {
+  id                String              @id @default(cuid())
+  userId            String
+  nombre            String
+  tipo              TipoConcepto
+  modoCalculo       ModoCalculoConcepto @default(MONTO_FIJO)
+  valor             Decimal
+  proporcionalDias  Boolean             @default(true)
+  generaAdicionales Boolean             @default(false)
+  aplicaQuincena1   Boolean             @default(true)
+  aplicaQuincena2   Boolean             @default(true)
+  activo            Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([userId])
+}
+
 model ParametroGlobal {
   id            String             @id @default(cuid())
   userId        String
@@ -164,6 +182,8 @@ model Liquidacion {
   tipoLiquidacion     TipoLiquidacion @default(MENSUAL)
   fechaPago           DateTime
   fechaPagoAportes    DateTime
+  ultimoDepositoLapso String          @default("")
+  ultimoDepositoBanco String          @default("")
   diasTrabajados      Int             @default(30)
   observaciones       String?
   totalRemunerativo   Decimal

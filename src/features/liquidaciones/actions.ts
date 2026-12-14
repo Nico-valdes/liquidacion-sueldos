@@ -106,36 +106,54 @@ export async function getEmpleadosParaLiquidar(
     return { ok: false, rows: [], conceptosEmpresa: [], error: 'Empresa o período inválido.' };
   }
 
-  const [empresa, empleados, liquidaciones, conceptosRows] = await Promise.all([
-    db.empresa.findFirst({ where: { id: empresaId, userId } }),
-    db.empleado.findMany({
-      where: { empresaId, userId, activo: true },
-      orderBy: [{ apellido: 'asc' }, { nombre: 'asc' }]
-    }),
-    db.liquidacion.findMany({
-      where: { empresaId, userId, periodo, tipoLiquidacion }
-    }),
-    db.conceptoEmpresa.findMany({
-      where: { empresaId, userId, activo: true },
-      orderBy: [{ tipo: 'asc' }, { nombre: 'asc' }]
-    })
-  ]);
+  const [empresa, empleados, liquidaciones, conceptosRows, conceptosGlobalesRows] =
+    await Promise.all([
+      db.empresa.findFirst({ where: { id: empresaId, userId } }),
+      db.empleado.findMany({
+        where: { empresaId, userId, activo: true },
+        orderBy: [{ apellido: 'asc' }, { nombre: 'asc' }]
+      }),
+      db.liquidacion.findMany({
+        where: { empresaId, userId, periodo, tipoLiquidacion }
+      }),
+      db.conceptoEmpresa.findMany({
+        where: { empresaId, userId, activo: true },
+        orderBy: [{ tipo: 'asc' }, { nombre: 'asc' }]
+      }),
+      db.conceptoGlobal.findMany({
+        where: { userId, activo: true },
+        orderBy: [{ tipo: 'asc' }, { nombre: 'asc' }]
+      })
+    ]);
 
   if (!empresa) {
     return { ok: false, rows: [], conceptosEmpresa: [], error: 'Empresa no encontrada.' };
   }
 
-  const conceptosEmpresa: ConceptoEmpresaRule[] = conceptosRows.map((c) => ({
-    id: c.id,
-    nombre: c.nombre,
-    tipo: c.tipo,
-    modoCalculo: c.modoCalculo,
-    valor: Number(c.valor),
-    proporcionalDias: c.proporcionalDias,
-    generaAdicionales: c.generaAdicionales,
-    aplicaQuincena1: c.aplicaQuincena1,
-    aplicaQuincena2: c.aplicaQuincena2
-  }));
+  const conceptosEmpresa: ConceptoEmpresaRule[] = [
+    ...conceptosGlobalesRows.map((c) => ({
+      id: `GLOBAL_${c.id}`,
+      nombre: c.nombre,
+      tipo: c.tipo,
+      modoCalculo: c.modoCalculo,
+      valor: Number(c.valor),
+      proporcionalDias: c.proporcionalDias,
+      generaAdicionales: c.generaAdicionales,
+      aplicaQuincena1: c.aplicaQuincena1,
+      aplicaQuincena2: c.aplicaQuincena2
+    })),
+    ...conceptosRows.map((c) => ({
+      id: c.id,
+      nombre: c.nombre,
+      tipo: c.tipo,
+      modoCalculo: c.modoCalculo,
+      valor: Number(c.valor),
+      proporcionalDias: c.proporcionalDias,
+      generaAdicionales: c.generaAdicionales,
+      aplicaQuincena1: c.aplicaQuincena1,
+      aplicaQuincena2: c.aplicaQuincena2
+    }))
+  ];
 
   const liqByEmp = new Map(liquidaciones.map((l) => [l.empleadoId, l]));
 
@@ -188,21 +206,28 @@ export async function emitirLiquidacionIndividual(
     tipoLiquidacion,
     fechaPago,
     fechaPagoAportes,
+    ultimoDepositoLapso,
+    ultimoDepositoBanco,
     diasTrabajados,
     novedades,
     conceptosEmpresaOverrides,
     conceptosExtra
   } = parsed.data;
 
-  const [empresa, empleado, parametrosRows, conceptosRows] = await Promise.all([
-    db.empresa.findFirst({ where: { id: empresaId, userId } }),
-    db.empleado.findFirst({ where: { id: empleadoId, empresaId, userId } }),
-    ensureParametrosGlobales(),
-    db.conceptoEmpresa.findMany({
-      where: { empresaId, userId, activo: true },
-      orderBy: [{ tipo: 'asc' }, { nombre: 'asc' }]
-    })
-  ]);
+  const [empresa, empleado, parametrosRows, conceptosRows, conceptosGlobalesRows] =
+    await Promise.all([
+      db.empresa.findFirst({ where: { id: empresaId, userId } }),
+      db.empleado.findFirst({ where: { id: empleadoId, empresaId, userId } }),
+      ensureParametrosGlobales(),
+      db.conceptoEmpresa.findMany({
+        where: { empresaId, userId, activo: true },
+        orderBy: [{ tipo: 'asc' }, { nombre: 'asc' }]
+      }),
+      db.conceptoGlobal.findMany({
+        where: { userId, activo: true },
+        orderBy: [{ tipo: 'asc' }, { nombre: 'asc' }]
+      })
+    ]);
 
   if (!empresa || !empleado) {
     return { ok: false, error: 'Empresa o empleado no encontrado.' };
@@ -212,7 +237,12 @@ export async function emitirLiquidacionIndividual(
     (conceptosEmpresaOverrides ?? []).map((o) => [o.id, o])
   );
 
-  const conceptosEmpresa: ConceptoEmpresaRule[] = conceptosRows
+  const combinedConceptos = [
+    ...conceptosGlobalesRows.map((c) => ({ ...c, id: `GLOBAL_${c.id}` })),
+    ...conceptosRows
+  ];
+
+  const conceptosEmpresa: ConceptoEmpresaRule[] = combinedConceptos
     .filter((c) => overridesMap.get(c.id)?.incluido ?? true)
     .map((c) => {
       const ov = overridesMap.get(c.id);
@@ -297,6 +327,8 @@ export async function emitirLiquidacionIndividual(
       userId,
       fechaPago: fechaPagoDate,
       fechaPagoAportes: fechaAportesDate,
+      ultimoDepositoLapso: ultimoDepositoLapso ?? '',
+      ultimoDepositoBanco: ultimoDepositoBanco ?? '',
       diasTrabajados,
       observaciones: obsClean,
       totalRemunerativo: calc.totalRemunerativo,
@@ -314,6 +346,8 @@ export async function emitirLiquidacionIndividual(
       tipoLiquidacion,
       fechaPago: fechaPagoDate,
       fechaPagoAportes: fechaAportesDate,
+      ultimoDepositoLapso: ultimoDepositoLapso ?? '',
+      ultimoDepositoBanco: ultimoDepositoBanco ?? '',
       diasTrabajados,
       observaciones: obsClean,
       totalRemunerativo: calc.totalRemunerativo,

@@ -4,7 +4,12 @@ import { auth } from '@clerk/nextjs/server';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { PARAMETROS_GLOBALES_DEFAULTS } from '@/config/payroll-defaults';
-import { updateParametrosSchema, type UpdateParametrosInput } from './schemas';
+import {
+  conceptoGlobalSchema,
+  updateParametrosSchema,
+  type ConceptoGlobalFormValues,
+  type UpdateParametrosInput
+} from './schemas';
 
 export interface ParametroGlobalDTO {
   id: string;
@@ -45,6 +50,22 @@ export async function ensureParametrosGlobales(): Promise<ParametroGlobalDTO[]> 
         })
       )
     );
+  } else {
+    // Sincronizar nombres visibles actualizados si quedaron etiquetas viejas
+    await Promise.all([
+      db.parametroGlobal.updateMany({
+        where: { userId, clave: 'MONTO_CONTRIBUCION_OSECAC', nombreVisible: 'Contribución OSECAC' },
+        data: { nombreVisible: 'Contribución Sindical (Monto fijo)' }
+      }),
+      db.parametroGlobal.updateMany({
+        where: {
+          userId,
+          clave: 'SEGURO_VIDA_EMPLEADO',
+          nombreVisible: 'Seguro de Vida (Desc. Empleado)'
+        },
+        data: { nombreVisible: 'Seguro de Vida (Desc. Empleado · modo Global)' }
+      })
+    ]);
   }
 
   const rows = await db.parametroGlobal.findMany({
@@ -85,6 +106,81 @@ export async function updateParametrosGlobales(
     )
   );
 
+  revalidatePath('/dashboard/parametros');
+  revalidatePath('/dashboard/liquidaciones');
+  return { ok: true };
+}
+
+export interface ConceptoGlobalDTO {
+  id: string;
+  nombre: string;
+  tipo: 'REMUNERATIVO' | 'NO_REMUNERATIVO' | 'DESCUENTO';
+  modoCalculo: 'MONTO_FIJO' | 'PORCENTAJE_BASICO' | 'PORCENTAJE_REMUNERATIVO';
+  valor: number;
+  proporcionalDias: boolean;
+  generaAdicionales: boolean;
+  aplicaQuincena1: boolean;
+  aplicaQuincena2: boolean;
+  activo: boolean;
+}
+
+export async function getConceptosGlobales(): Promise<ConceptoGlobalDTO[]> {
+  const { userId } = await auth.protect();
+  const rows = await db.conceptoGlobal.findMany({
+    where: { userId },
+    orderBy: [{ tipo: 'asc' }, { nombre: 'asc' }]
+  });
+  return rows.map((c) => ({
+    id: c.id,
+    nombre: c.nombre,
+    tipo: c.tipo,
+    modoCalculo: c.modoCalculo,
+    valor: Number(c.valor),
+    proporcionalDias: c.proporcionalDias,
+    generaAdicionales: c.generaAdicionales,
+    aplicaQuincena1: c.aplicaQuincena1,
+    aplicaQuincena2: c.aplicaQuincena2,
+    activo: c.activo
+  }));
+}
+
+export async function upsertConceptoGlobal(
+  id: string | null,
+  input: ConceptoGlobalFormValues
+): Promise<{ ok: boolean; error?: string }> {
+  const { userId } = await auth.protect();
+  const parsed = conceptoGlobalSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Datos inválidos' };
+  }
+
+  const data = {
+    userId,
+    nombre: parsed.data.nombre,
+    tipo: parsed.data.tipo,
+    modoCalculo: parsed.data.modoCalculo,
+    valor: parsed.data.valor,
+    proporcionalDias: parsed.data.proporcionalDias,
+    generaAdicionales: parsed.data.generaAdicionales,
+    aplicaQuincena1: parsed.data.aplicaQuincena1,
+    aplicaQuincena2: parsed.data.aplicaQuincena2,
+    activo: parsed.data.activo
+  };
+
+  if (id) {
+    await db.conceptoGlobal.updateMany({ where: { id, userId }, data });
+  } else {
+    await db.conceptoGlobal.create({ data });
+  }
+
+  revalidatePath('/dashboard/parametros');
+  revalidatePath('/dashboard/liquidaciones');
+  return { ok: true };
+}
+
+export async function deleteConceptoGlobal(id: string): Promise<{ ok: boolean }> {
+  const { userId } = await auth.protect();
+  await db.conceptoGlobal.deleteMany({ where: { id, userId } });
   revalidatePath('/dashboard/parametros');
   revalidatePath('/dashboard/liquidaciones');
   return { ok: true };

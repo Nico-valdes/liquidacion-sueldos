@@ -23,19 +23,20 @@ const CATEGORIA_META: Record<
   },
   MONTOS_FIJOS_CCT: {
     title: 'Montos Fijos y Seguros de Convenio',
-    description: 'Importes vigentes para SCVO, OSECAC, INACAP, Seguro de Retiro y Seguro CCT.'
+    description:
+      'Importes vigentes para SCVO, Contribución Sindical, INACAP, Seguro de Retiro y Seguro CCT.'
   },
   ACUERDOS_NR: {
     title: 'Acuerdos Paritarios No Remunerativos',
-    description: 'Sumas fijas no remunerativas vigentes y su etiqueta visible en el recibo.'
+    description:
+      'Sumas fijas no remunerativas globales (para reglas puntuales o porcentuales, usá Conceptos Generales abajo o la ficha de cada empresa).'
   }
 };
 
 const ORDER: ParametroGlobalDTO['categoria'][] = [
   'APORTES',
   'CONTRIBUCIONES',
-  'MONTOS_FIJOS_CCT',
-  'ACUERDOS_NR'
+  'MONTOS_FIJOS_CCT'
 ];
 
 interface EditableParam {
@@ -104,7 +105,7 @@ export function ParametrosEditor({ initialData }: { initialData: ParametroGlobal
         </Button>
       </div>
 
-      <div className='grid gap-6 md:grid-cols-2'>
+      <div className='grid gap-6 md:grid-cols-3'>
         {ORDER.map((cat) => {
           const catItems = items.filter((i) => i.categoria === cat);
           const meta = CATEGORIA_META[cat];
@@ -122,7 +123,6 @@ export function ParametrosEditor({ initialData }: { initialData: ParametroGlobal
                         <Label htmlFor={`param-${item.id}`} className='font-medium'>
                           {item.nombreVisible}
                         </Label>
-                        <p className='text-muted-foreground font-mono text-xs'>{item.clave}</p>
                       </div>
                       <div className='flex w-36 shrink-0 items-center gap-1.5'>
                         {!item.esPorcentaje && (

@@ -131,6 +131,8 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
     (item) =>
       item.monto !== 0 &&
       item.codigo !== 'REM_BASICO' &&
+      item.codigo !== 'REM_SAC' &&
+      item.codigo !== 'REM_VACACIONES' &&
       item.codigo !== 'REM_ANTIGUEDAD' &&
       item.codigo !== 'REM_PRESENTISMO'
   );
@@ -321,7 +323,23 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
     empresa.nombrePresentismo ??
     'Adicional por asistencia y puntualidad';
 
-  if (esJornalHora) {
+  if (detalle.tipoLiquidacion === 'SAC' || detalle.tipoLiquidacion === 'VACACIONES') {
+    const specialCode = detalle.tipoLiquidacion === 'SAC' ? 'REM_SAC' : 'REM_VACACIONES';
+    const specialLine = detalle.remunerativos.items.find((i) => i.codigo === specialCode);
+    setVal(
+      sheet,
+      'A25',
+      specialLine?.descripcion ??
+        (detalle.tipoLiquidacion === 'SAC'
+          ? 'Sueldo Anual Complementario (SAC)'
+          : 'Licencia Anual por Vacaciones (Art. 155 LCT)')
+    );
+    setVal(sheet, 'F25', specialLine?.unidad ?? '');
+    const baseSpec = specialLine?.base ?? specialLine?.monto ?? 0;
+    setVal(sheet, 'G25', baseSpec);
+    setVal(sheet, 'H25', baseSpec);
+    setVal(sheet, 'I25', specialLine?.monto ?? 0);
+  } else if (esJornalHora) {
     const basicoLine = detalle.remunerativos.items.find((i) => i.codigo === 'REM_BASICO');
     const horasMatch = /(\d+(?:\.\d+)?)/.exec(basicoLine?.unidad ?? '200');
     const horas = horasMatch ? Number(horasMatch[1]) : 200;
@@ -394,8 +412,18 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
   const r40 = mapRow(40);
 
   setVal(sheet, `F${r36}`, detalle.tasasAplicadas.jubilacion);
+  setVal(sheet, `G${r36}`, detalle.baseImponibleSipa);
+  setVal(sheet, `H${r36}`, detalle.baseImponibleSipa);
+  setVal(sheet, `I${r36}`, detalle.descuentos.jubilacion);
+
   setVal(sheet, `F${r37}`, detalle.tasasAplicadas.ley19032);
+  setVal(sheet, `G${r37}`, detalle.baseImponibleSipa);
+  setVal(sheet, `H${r37}`, detalle.baseImponibleSipa);
+  setVal(sheet, `I${r37}`, detalle.descuentos.ley19032);
+
   setVal(sheet, `F${r38}`, detalle.tasasAplicadas.obraSocial);
+  setVal(sheet, `I${r38}`, detalle.descuentos.obraSocial);
+
   setVal(sheet, `A${r39}`, empresa.nombreSindicato);
   const tasaSindicato =
     detalle.tasasAplicadas.porcentajeSindicato ??
@@ -403,8 +431,11 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
       ? Number(empresa.porcentajeSindicato)
       : Number(empresa.porcentajeSindicatoNoAfiliado ?? 0));
   setVal(sheet, `F${r39}`, tasaSindicato);
+  setVal(sheet, `I${r39}`, detalle.descuentos.sindicato);
+
   const tasaFaecys = Number(empresa.porcentajeFaecys);
   setVal(sheet, `F${r40}`, tasaFaecys);
+  setVal(sheet, `I${r40}`, detalle.descuentos.faecys);
 
   if (detalle.descuentos.jubilacion === 0) sheet.getRow(r36).hidden = true;
   if (detalle.descuentos.ley19032 === 0) sheet.getRow(r37).hidden = true;

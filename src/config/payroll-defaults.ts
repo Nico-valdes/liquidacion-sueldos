@@ -63,7 +63,7 @@ export const PARAMETROS_GLOBALES_DEFAULTS: ParametroDefault[] = [
   {
     clave: 'SEGURO_VIDA_EMPLEADO',
     categoria: 'APORTES',
-    nombreVisible: 'Seguro de Vida (Desc. Empleado)',
+    nombreVisible: 'Seguro de Vida (Desc. Empleado · modo Global)',
     valor: 0,
     esPorcentaje: false,
     textoEtiqueta: null
