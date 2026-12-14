@@ -31,6 +31,7 @@ import { EMPRESA_REGLAS_DEFAULTS } from '@/config/payroll-defaults';
 import { formatPercent } from '@/lib/format';
 import { createEmpresa, type EmpresaDTO } from '../actions';
 import type { EmpresaFormValues } from '../schemas';
+import { BulkSalaryDialog } from './bulk-salary-dialog';
 
 const INITIAL_FORM: EmpresaFormValues = {
   razonSocial: '',
@@ -95,10 +96,12 @@ export function EmpresasList({ empresas }: { empresas: EmpresaDTO[] }) {
           placeholder='Buscar por razón social o CUIT...'
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className='max-w-xs'
+          className='w-full sm:max-w-xs'
         />
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger render={<Button />}>Nueva Empresa</DialogTrigger>
+        <div className='flex flex-wrap items-center gap-2'>
+          <BulkSalaryDialog empresas={empresas} />
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={<Button />}>Nueva Empresa</DialogTrigger>
           <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-xl'>
             <DialogHeader>
               <DialogTitle>Alta de Empresa Cliente</DialogTitle>
@@ -273,9 +276,10 @@ export function EmpresasList({ empresas }: { empresas: EmpresaDTO[] }) {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
-      <div className='rounded-md border'>
+      <div className='overflow-x-auto rounded-md border'>
         <Table>
           <TableHeader>
             <TableRow>

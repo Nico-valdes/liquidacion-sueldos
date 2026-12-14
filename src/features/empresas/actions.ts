@@ -437,3 +437,145 @@ export async function deleteConceptoEmpresa(
   revalidatePath('/dashboard/liquidaciones');
   return { ok: true };
 }
+
+export interface ActualizacionMasivaInput {
+  alcance: 'GLOBAL' | 'EMPRESA';
+  empresaId?: string;
+  modalidad: 'TODAS' | 'MENSUAL' | 'JORNAL_HORA';
+  categoria?: string;
+  modo: 'PORCENTAJE' | 'MONTO_FIJO';
+  valor: number;
+  soloActivos?: boolean;
+}
+
+export async function actualizarSueldosMasivo(
+  input: ActualizacionMasivaInput
+): Promise<{ ok: boolean; count?: number; error?: string }> {
+  const { userId } = await auth.protect();
+
+  if (input.alcance === 'EMPRESA' && !input.empresaId) {
+    return { ok: false, error: 'Seleccioná una empresa.' };
+  }
+  if (!Number.isFinite(input.valor)) {
+    return { ok: false, error: 'Ingresá un valor numérico válido.' };
+  }
+  if (input.modo === 'MONTO_FIJO' && input.valor <= 0) {
+    return { ok: false, error: 'El sueldo o valor hora debe ser mayor a 0.' };
+  }
+
+  const categoriaClean = input.categoria?.trim();
+
+  const empleados = await db.empleado.findMany({
+    where: {
+      userId,
+      ...(input.alcance === 'EMPRESA' && input.empresaId
+        ? { empresaId: input.empresaId }
+        : {}),
+      ...(input.modalidad !== 'TODAS' ? { modalidadPago: input.modalidad } : {}),
+      ...(categoriaClean && categoriaClean !== 'TODAS'
+        ? { categoria: categoriaClean }
+        : {}),
+      ...(input.soloActivos !== false ? { activo: true } : {})
+    },
+    select: { id: true, sueldoBasico: true }
+  });
+
+  if (empleados.length === 0) {
+    return { ok: false, error: 'No se encontraron empleados que coincidan con ese filtro.' };
+  }
+
+  await db.$transaction(
+    empleados.map((emp) => {
+      const actual = Number(emp.sueldoBasico);
+      const nuevo =
+        input.modo === 'PORCENTAJE'
+          ? Math.max(0.01, Math.round(actual * (1 + input.valor / 100) * 100) / 100)
+          : Math.round(input.valor * 100) / 100;
+      return db.empleado.update({
+        where: { id: emp.id },
+        data: { sueldoBasico: nuevo }
+      });
+    })
+  );
+
+  revalidatePath('/dashboard/empresas');
+  if (input.empresaId) {
+    revalidatePath(`/dashboard/empresas/${input.empresaId}`);
+  }
+  revalidatePath('/dashboard/liquidaciones');
+  revalidatePath('/dashboard');
+
+  return { ok: true, count: empleados.length };
+}
+
+export interface EmpleadoSueldoRow {
+  id: string;
+  empresaId: string;
+  empresaNombre: string;
+  legajo: string;
+  nombreCompleto: string;
+  categoria: string;
+  modalidadPago: 'MENSUAL' | 'JORNAL_HORA';
+  sueldoBasico: number;
+}
+
+export async function getEmpleadosParaEdicionMasiva(
+  empresaId?: string
+): Promise<EmpleadoSueldoRow[]> {
+  const { userId } = await auth.protect();
+  const rows = await db.empleado.findMany({
+    where: {
+      userId,
+      activo: true,
+      ...(empresaId ? { empresaId } : {})
+    },
+    include: { empresa: { select: { razonSocial: true } } },
+    orderBy: [{ empresa: { razonSocial: 'asc' } }, { apellido: 'asc' }, { nombre: 'asc' }]
+  });
+
+  return rows.map((r) => ({
+    id: r.id,
+    empresaId: r.empresaId,
+    empresaNombre: r.empresa.razonSocial,
+    legajo: r.legajo,
+    nombreCompleto: `${r.apellido}, ${r.nombre}`,
+    categoria: r.categoria,
+    modalidadPago: r.modalidadPago,
+    sueldoBasico: Number(r.sueldoBasico)
+  }));
+}
+
+export async function guardarSueldosPlanilla(
+  updates: Array<{
+    id: string;
+    modalidadPago: 'MENSUAL' | 'JORNAL_HORA';
+    sueldoBasico: number;
+  }>
+): Promise<{ ok: boolean; count?: number; error?: string }> {
+  const { userId } = await auth.protect();
+
+  const valid = updates.filter(
+    (u) => u.id && Number.isFinite(u.sueldoBasico) && u.sueldoBasico > 0
+  );
+  if (valid.length === 0) {
+    return { ok: false, error: 'No hay cambios válidos para guardar.' };
+  }
+
+  await db.$transaction(
+    valid.map((u) =>
+      db.empleado.updateMany({
+        where: { id: u.id, userId },
+        data: {
+          modalidadPago: u.modalidadPago,
+          sueldoBasico: Math.round(u.sueldoBasico * 100) / 100
+        }
+      })
+    )
+  );
+
+  revalidatePath('/dashboard/empresas');
+  revalidatePath('/dashboard/liquidaciones');
+  revalidatePath('/dashboard');
+
+  return { ok: true, count: valid.length };
+}

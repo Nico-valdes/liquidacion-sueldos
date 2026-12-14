@@ -467,13 +467,7 @@ function drawReceiptHalf(
   }
 }
 
-export function generarReciboPdf(input: PdfReceiptInput): Buffer {
-  const doc = new jsPDF({
-    orientation: 'landscape',
-    unit: 'mm',
-    format: 'a4'
-  });
-
+function renderReceiptPage(doc: jsPDF, input: PdfReceiptInput) {
   const pageWidth = doc.internal.pageSize.getWidth(); // 297mm
   const pageHeight = doc.internal.pageSize.getHeight(); // 210mm
   const halfWidth = pageWidth / 2;
@@ -493,6 +487,34 @@ export function generarReciboPdf(input: PdfReceiptInput): Buffer {
     'Firma del Empleador',
     input
   );
+}
+
+export function generarReciboPdf(input: PdfReceiptInput): Buffer {
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4'
+  });
+
+  renderReceiptPage(doc, input);
+
+  const arrayBuffer = doc.output('arraybuffer');
+  return Buffer.from(arrayBuffer);
+}
+
+export function generarLoteRecibosPdf(inputs: PdfReceiptInput[]): Buffer {
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4'
+  });
+
+  inputs.forEach((input, idx) => {
+    if (idx > 0) {
+      doc.addPage('a4', 'landscape');
+    }
+    renderReceiptPage(doc, input);
+  });
 
   const arrayBuffer = doc.output('arraybuffer');
   return Buffer.from(arrayBuffer);

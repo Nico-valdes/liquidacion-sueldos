@@ -19,6 +19,7 @@ export const conceptoExtraSchema = z.object({
 
 export const novedadesSchema = z.object({
   horasTrabajadas: z.coerce.number().min(0).max(400).optional(),
+  horasPorDia: z.coerce.number().min(1).max(12).optional(),
   feriadosTrabajados: z.coerce.number().min(0).max(15).default(0),
   horasExtras50: z.coerce.number().min(0).max(200).default(0),
   horasExtras100: z.coerce.number().min(0).max(200).default(0),

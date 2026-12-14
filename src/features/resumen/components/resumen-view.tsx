@@ -82,11 +82,11 @@ export function ResumenView({ data }: { data: ResumenPeriodoDTO }) {
           placeholder='Filtrar empresa o CUIT...'
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
-          className='h-9 max-w-xs'
+          className='h-9 w-full sm:max-w-xs'
         />
       </div>
 
-      <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+      <div className='grid gap-4 sm:grid-cols-3'>
         <KpiCard
           label='Empresas Activas'
           value={String(data.empresasActivas)}
@@ -101,11 +101,6 @@ export function ResumenView({ data }: { data: ResumenPeriodoDTO }) {
           label={`Liquidadas (${data.periodo})`}
           value={`${data.empresasLiquidadas} / ${data.empresasActivas}`}
           sub={`${data.empresasPendientes} pendientes`}
-        />
-        <KpiCard
-          label={`Costo Empleador (${data.periodo})`}
-          value={formatARS(data.costoTotalPeriodo)}
-          sub={`Neto: ${formatARS(data.totalNetoPeriodo)}`}
         />
       </div>
 
@@ -129,7 +124,7 @@ export function ResumenView({ data }: { data: ResumenPeriodoDTO }) {
           </Button>
         </CardHeader>
         <CardContent>
-          <div className='rounded-md border'>
+          <div className='overflow-x-auto rounded-md border'>
             <Table>
               <TableHeader>
                 <TableRow>

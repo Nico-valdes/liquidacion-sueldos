@@ -103,6 +103,7 @@ export interface ConceptoExtraInput {
 export interface NovedadesLiquidacion {
   diasTrabajados: number;
   horasTrabajadas?: number;
+  horasPorDia?: number;
   feriadosTrabajados?: number;
   horasExtras50?: number;
   horasExtras100?: number;
@@ -140,6 +141,7 @@ export interface PayrollDetalleJson {
   aniosAntiguedad: number;
   baseImponibleSipa: number;
   novedades: {
+    horasPorDia?: number;
     feriadosTrabajados: number;
     horasExtras50: number;
     horasExtras100: number;
@@ -382,9 +384,10 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
   const aniosAntiguedad = calcularAniosAntiguedad(empleado.fechaIngreso, periodo);
   const tasaAntiguedad = aniosAntiguedad * 0.01;
 
+  const horasPorDia = Math.max(1, Number(input.novedades?.horasPorDia ?? 8));
   // Referencia mensual completa para SAC, Vacaciones y Liquidación Final
   const basicoMensualRef = esJornalHora
-    ? round2(empleado.sueldoBasico * 200)
+    ? round2(empleado.sueldoBasico * horasPorDia * 25)
     : empleado.sueldoBasico;
   const antiguedadMensualRef = round2(basicoMensualRef * tasaAntiguedad);
   const presentismoMensualRef = round2((basicoMensualRef + antiguedadMensualRef) * tasaPresentismo);
@@ -451,7 +454,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     feriados =
       feriadosTrabajados > 0
         ? esJornalHora
-          ? round2(empleado.sueldoBasico * 8 * feriadosTrabajados)
+          ? round2(empleado.sueldoBasico * horasPorDia * feriadosTrabajados)
           : round2((empleado.sueldoBasico / 25) * feriadosTrabajados)
         : 0;
 
@@ -494,7 +497,9 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
       remItems.push({
         codigo: 'REM_FERIADOS',
         descripcion: 'Feriados Trabajados (Art. 166 LCT)',
-        base: esJornalHora ? round2(empleado.sueldoBasico * 8) : round2(empleado.sueldoBasico / 25),
+        base: esJornalHora
+          ? round2(empleado.sueldoBasico * horasPorDia)
+          : round2(empleado.sueldoBasico / 25),
         unidad: `${feriadosTrabajados} d.`,
         cantidad: `${feriadosTrabajados} d.`,
         monto: feriados
@@ -1134,6 +1139,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
       aniosAntiguedad,
       baseImponibleSipa,
       novedades: {
+        horasPorDia,
         feriadosTrabajados,
         horasExtras50,
         horasExtras100,

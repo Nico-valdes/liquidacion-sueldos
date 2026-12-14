@@ -300,7 +300,7 @@ export function LiquidacionesView({
       </Card>
 
       <Tabs defaultValue='nomina'>
-        <TabsList>
+        <TabsList className='w-full justify-start overflow-x-auto sm:w-fit'>
           <TabsTrigger value='nomina'>
             Liquidación por Empleado ({empleadosRows.length})
           </TabsTrigger>
@@ -311,13 +311,36 @@ export function LiquidacionesView({
         </TabsList>
 
         <TabsContent value='nomina' className='mt-4 flex flex-col gap-4'>
-          <p className='text-muted-foreground text-sm'>
-            Liquidando <strong>{TIPO_LIQ_LABELS[tipoLiquidacion]}</strong> de{' '}
-            <strong>{periodo}</strong>. Hacé clic en <strong>Liquidar</strong> para cargar las
-            novedades de cada empleado y emitir su recibo.
-          </p>
+          <div className='flex flex-wrap items-center justify-between gap-3'>
+            <p className='text-muted-foreground text-sm'>
+              Liquidando <strong>{TIPO_LIQ_LABELS[tipoLiquidacion]}</strong> de{' '}
+              <strong>{periodo}</strong>. Hacé clic en <strong>Liquidar</strong> para cargar las
+              novedades de cada empleado y emitir su recibo.
+            </p>
+            {empresaId &&
+              periodo &&
+              empleadosRows.some((r) => Boolean(r.liquidacionId)) && (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  nativeButton={false}
+                  render={
+                    <a
+                      aria-label='Descargar todos los recibos en PDF'
+                      href={`/api/liquidaciones/lote-pdf?empresaId=${encodeURIComponent(
+                        empresaId
+                      )}&periodo=${encodeURIComponent(
+                        periodo
+                      )}&tipoLiquidacion=${encodeURIComponent(tipoLiquidacion)}`}
+                    />
+                  }
+                >
+                  Descargar todos los PDF
+                </Button>
+              )}
+          </div>
 
-          <div className='bg-card rounded-md border'>
+          <div className='bg-card overflow-x-auto rounded-md border'>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -433,24 +456,40 @@ export function LiquidacionesView({
               Recibos emitidos para la empresa y período seleccionados (todos los tipos).
             </p>
             {empresaId && periodo && historialFiltrado.length > 0 && (
-              <Button
-                variant='outline'
-                nativeButton={false}
-                render={
-                  <a
-                    aria-label='Descargar lote en Excel comprimido'
-                    href={`/api/liquidaciones/lote?empresaId=${encodeURIComponent(
-                      empresaId
-                    )}&periodo=${encodeURIComponent(periodo)}`}
-                  />
-                }
-              >
-                Descargar Excel (.zip)
-              </Button>
+              <div className='flex flex-wrap items-center gap-2'>
+                <Button
+                  variant='outline'
+                  nativeButton={false}
+                  render={
+                    <a
+                      aria-label='Descargar todos los recibos en PDF'
+                      href={`/api/liquidaciones/lote-pdf?empresaId=${encodeURIComponent(
+                        empresaId
+                      )}&periodo=${encodeURIComponent(periodo)}`}
+                    />
+                  }
+                >
+                  Descargar todos los PDF
+                </Button>
+                <Button
+                  variant='outline'
+                  nativeButton={false}
+                  render={
+                    <a
+                      aria-label='Descargar lote en Excel comprimido'
+                      href={`/api/liquidaciones/lote?empresaId=${encodeURIComponent(
+                        empresaId
+                      )}&periodo=${encodeURIComponent(periodo)}`}
+                    />
+                  }
+                >
+                  Descargar Excel (.zip)
+                </Button>
+              </div>
             )}
           </div>
 
-          <div className='bg-card rounded-md border'>
+          <div className='bg-card overflow-x-auto rounded-md border'>
             <Table>
               <TableHeader>
                 <TableRow>

@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BrandLogo } from '@/components/brand-logo';
 import { Icons } from '@/components/icons';
 import { navGroups } from '@/config/nav-config';
 import { cn } from '@/lib/utils';
@@ -21,48 +20,51 @@ export default function Header() {
     }, undefined);
 
   return (
-    <header className='bg-card/95 sticky top-0 z-30 border-b shadow-2xs backdrop-blur-md'>
-      <div className='mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-6'>
+    <header className='bg-sidebar sticky top-0 z-30 border-b'>
+      <div className='flex h-14 items-center justify-between gap-3 px-4'>
         <Link
           href='/dashboard'
-          aria-label='Ir al resumen de SueldosAR'
-          className='shrink-0 justify-self-start'
+          aria-label='Ir al resumen'
+          className='flex shrink-0 items-center gap-2'
         >
-          <BrandLogo size='sm' subtitle='Estudio Contable' hideTextOnMobile />
+          <div className='bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-full font-serif text-sm italic'>
+            s
+          </div>
+          <span className='font-serif text-base font-medium tracking-tight'>sueldos</span>
         </Link>
 
-        <nav
-          aria-label='Navegación principal'
-          className='flex items-center justify-center gap-1 overflow-x-auto'
-        >
-          {navItems.map((item) => {
-            const Icon = item.icon ? Icons[item.icon] : Icons.logo;
-            const active = item.url === activeUrl;
-            return (
-              <Link
-                key={item.url}
-                href={item.url}
-                prefetch={true}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'flex shrink-0 items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors',
-                  active
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-foreground/80 hover:bg-muted hover:text-foreground'
-                )}
-              >
-                <Icon className='size-4' />
-                <span>{item.title}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className='flex shrink-0 items-center gap-2 justify-self-end'>
+        <div className='flex shrink-0 items-center gap-2'>
           <ThemeModeToggle />
           <UserNav />
         </div>
       </div>
+
+      <nav
+        aria-label='Navegación móvil'
+        className='bg-background/60 grid grid-cols-4 gap-1 border-t px-2 py-1.5'
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon ? Icons[item.icon] : Icons.logo;
+          const active = item.url === activeUrl;
+          return (
+            <Link
+              key={item.url}
+              href={item.url}
+              prefetch={true}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-[11px] font-medium transition-colors',
+                active
+                  ? 'bg-primary text-primary-foreground shadow-2xs'
+                  : 'text-foreground/75 hover:bg-muted hover:text-foreground'
+              )}
+            >
+              <Icon className='size-4 shrink-0' />
+              <span className='truncate'>{item.title}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 }

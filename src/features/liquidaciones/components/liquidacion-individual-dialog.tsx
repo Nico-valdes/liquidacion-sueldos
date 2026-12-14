@@ -81,6 +81,9 @@ export function LiquidacionIndividualDialog({
     );
     return match ? Number(match[1]) : defaultHrs;
   });
+  const [horasPorDia, setHorasPorDia] = useState(
+    initialNovedades?.horasPorDia ?? 8
+  );
   const [feriadosTrabajados, setFeriadosTrabajados] = useState(
     initialNovedades?.feriadosTrabajados ?? 0
   );
@@ -212,6 +215,7 @@ export function LiquidacionIndividualDialog({
       diasTrabajados,
       novedades: {
         horasTrabajadas: esJornalHora ? horasTrabajadas : undefined,
+        horasPorDia: esJornalHora ? horasPorDia : undefined,
         feriadosTrabajados,
         horasExtras50,
         horasExtras100,
@@ -240,6 +244,7 @@ export function LiquidacionIndividualDialog({
     tipoLiquidacion,
     diasTrabajados,
     horasTrabajadas,
+    horasPorDia,
     feriadosTrabajados,
     horasExtras50,
     horasExtras100,
@@ -271,6 +276,7 @@ export function LiquidacionIndividualDialog({
         diasTrabajados,
         novedades: {
           horasTrabajadas: esJornalHora ? horasTrabajadas : undefined,
+          horasPorDia: esJornalHora ? horasPorDia : undefined,
           feriadosTrabajados,
           horasExtras50,
           horasExtras100,
@@ -375,9 +381,23 @@ export function LiquidacionIndividualDialog({
                     className='h-9 font-mono tabular-nums'
                   />
                 </div>
-                <div className='text-muted-foreground flex items-end pb-2 text-xs'>
-                  Se calcula con divisor /25 (Art. 155 LCT).
-                </div>
+                {esJornalHora ? (
+                  <div className='flex flex-col gap-1'>
+                    <Label className='text-xs'>Horas / día (jornada)</Label>
+                    <NumericInput
+                      min={1}
+                      max={12}
+                      step='0.5'
+                      value={horasPorDia}
+                      onValueChange={setHorasPorDia}
+                      className='h-9 font-mono tabular-nums'
+                    />
+                  </div>
+                ) : (
+                  <div className='text-muted-foreground flex items-end pb-2 text-xs'>
+                    Se calcula con divisor /25 (Art. 155 LCT).
+                  </div>
+                )}
               </div>
             ) : (
               <>
@@ -418,6 +438,19 @@ export function LiquidacionIndividualDialog({
                       className='h-9 font-mono tabular-nums'
                     />
                   </div>
+                  {esJornalHora && (
+                    <div className='flex flex-col gap-1'>
+                      <Label className='text-xs'>Hs / día feriado</Label>
+                      <NumericInput
+                        min={1}
+                        max={12}
+                        step='0.5'
+                        value={horasPorDia}
+                        onValueChange={setHorasPorDia}
+                        className='h-9 font-mono tabular-nums'
+                      />
+                    </div>
+                  )}
                   <div className='flex flex-col gap-1'>
                     <Label className='text-xs'>Hs Extras 50%</Label>
                     <NumericInput

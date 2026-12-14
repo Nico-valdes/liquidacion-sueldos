@@ -50,6 +50,7 @@ import type {
   EmpleadoFormValues,
   EmpresaFormValues
 } from '../schemas';
+import { BulkSalaryDialog } from './bulk-salary-dialog';
 
 export function EmpresaDetail({
   empresa,
@@ -314,21 +315,31 @@ export function EmpresaDetail({
       </div>
 
       <Tabs defaultValue='empleados'>
-        <TabsList>
+        <TabsList className='w-full justify-start overflow-x-auto sm:w-fit'>
           <TabsTrigger value='empleados'>Legajos de Empleados ({empleados.length})</TabsTrigger>
           <TabsTrigger value='conceptos'>Conceptos de la Empresa ({conceptos.length})</TabsTrigger>
           <TabsTrigger value='reglas'>Reglas de Convenio y Switches</TabsTrigger>
         </TabsList>
 
         <TabsContent value='empleados' className='mt-4 flex flex-col gap-4'>
-          <div className='flex items-center justify-between'>
+          <div className='flex flex-wrap items-center justify-between gap-2'>
             <p className='text-muted-foreground text-sm'>
               Nómina de empleados pertenecientes exclusivamente a {empresa.razonSocial}.
             </p>
-            <Button onClick={openNewEmpleado}>Agregar Empleado</Button>
+            <div className='flex flex-wrap items-center gap-2'>
+              <BulkSalaryDialog
+                fixedEmpresaId={empresa.id}
+                fixedEmpresaNombre={empresa.razonSocial}
+                categorias={Array.from(
+                  new Set(empleados.map((e) => e.categoria).filter(Boolean))
+                ).toSorted()}
+                buttonLabel='Actualizar Sueldos Masivo'
+              />
+              <Button onClick={openNewEmpleado}>Agregar Empleado</Button>
+            </div>
           </div>
 
-          <div className='bg-card rounded-md border'>
+          <div className='bg-card overflow-x-auto rounded-md border'>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -422,7 +433,7 @@ export function EmpresaDetail({
             <Button onClick={openNewConcepto}>Agregar Concepto</Button>
           </div>
 
-          <div className='bg-card rounded-md border'>
+          <div className='bg-card overflow-x-auto rounded-md border'>
             <Table>
               <TableHeader>
                 <TableRow>
