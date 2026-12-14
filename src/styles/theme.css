@@ -34,5 +34,5 @@ body {
 }
 
 [data-theme='sueldos'] body {
-  --font-serif: var(--font-playfair-display), Georgia, serif;
+  --font-serif: var(--font-merriweather), Georgia, serif;
 }

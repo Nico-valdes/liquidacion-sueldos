@@ -112,7 +112,7 @@ export function ResumenView({ data }: { data: ResumenPeriodoDTO }) {
       <Card>
         <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2 pb-3'>
           <div>
-            <CardTitle className='font-serif text-2xl font-normal tracking-tight'>
+            <CardTitle className='font-serif text-xl font-bold tracking-tight'>
               Estado Mensual por Empresa — Período {data.periodo}
             </CardTitle>
             <CardDescription className='mt-1'>
@@ -260,7 +260,7 @@ function KpiCard({ label, value, sub }: { label: string; value: string; sub: str
     <Card className='shadow-none'>
       <CardHeader className='pb-2'>
         <CardDescription className='text-xs font-medium'>{label}</CardDescription>
-        <CardTitle className='font-serif text-3xl font-normal tracking-tight tabular-nums'>
+        <CardTitle className='font-sans text-2xl font-semibold tracking-tight tabular-nums'>
           {value}
         </CardTitle>
       </CardHeader>

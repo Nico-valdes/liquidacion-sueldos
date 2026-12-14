@@ -11,7 +11,7 @@ export function Heading({ title, description, infoContent }: HeadingProps) {
   return (
     <div className='min-w-0'>
       <div className='flex items-center gap-2'>
-        <h1 className='font-serif text-3xl font-normal tracking-tight text-balance sm:text-4xl'>
+        <h1 className='font-serif text-2xl font-bold tracking-tight text-balance sm:text-3xl'>
           {title}
         </h1>
         {infoContent && (
