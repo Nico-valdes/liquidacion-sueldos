@@ -53,8 +53,6 @@ export const emitirLiquidacionIndividualSchema = z.object({
   tipoLiquidacion: tipoLiquidacionEnum.default('MENSUAL'),
   fechaPago: z.string().min(1, 'Ingresá la fecha de pago'),
   fechaPagoAportes: z.string().min(1, 'Ingresá la fecha de pago de aportes'),
-  ultimoDepositoLapso: z.string().trim().max(20).optional().default(''),
-  ultimoDepositoBanco: z.string().trim().max(80).optional().default(''),
   diasTrabajados: z.coerce.number().int().min(0).max(30),
   novedades: novedadesSchema,
   conceptosEmpresaOverrides: z.array(conceptoEmpresaOverrideSchema).optional(),

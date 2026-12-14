@@ -182,8 +182,6 @@ model Liquidacion {
   tipoLiquidacion     TipoLiquidacion @default(MENSUAL)
   fechaPago           DateTime
   fechaPagoAportes    DateTime
-  ultimoDepositoLapso String          @default("")
-  ultimoDepositoBanco String          @default("")
   diasTrabajados      Int             @default(30)
   observaciones       String?
   totalRemunerativo   Decimal
