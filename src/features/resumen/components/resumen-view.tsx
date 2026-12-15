@@ -111,7 +111,7 @@ export function ResumenView({ data }: { data: ResumenPeriodoDTO }) {
               Estado Mensual por Empresa — Período {data.periodo}
             </CardTitle>
             <CardDescription className='mt-1'>
-              Acceso directo a liquidar o descargar el lote de recibos en Excel (.zip).
+              Acceso directo a liquidar o revisar las liquidaciones de cada empresa.
             </CardDescription>
           </div>
           <Button
@@ -191,23 +191,6 @@ export function ResumenView({ data }: { data: ResumenPeriodoDTO }) {
                           >
                             {row.estado === 'Liquidada' ? 'Revisar' : 'Liquidar'}
                           </Button>
-                          {row.liquidacionesEmitidas > 0 && (
-                            <Button
-                              variant='outline'
-                              size='sm'
-                              nativeButton={false}
-                              render={
-                                <a
-                                  aria-label={`Descargar Excel de ${row.razonSocial}`}
-                                  href={`/api/liquidaciones/lote?empresaId=${encodeURIComponent(
-                                    row.empresaId
-                                  )}&periodo=${encodeURIComponent(data.periodo)}`}
-                                />
-                              }
-                            >
-                              Excel (.zip)
-                            </Button>
-                          )}
                         </div>
                       </TableCell>
                     </TableRow>

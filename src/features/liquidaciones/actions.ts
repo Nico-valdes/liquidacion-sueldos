@@ -140,7 +140,11 @@ export async function getEmpleadosParaLiquidar(
       proporcionalDias: c.proporcionalDias,
       generaAdicionales: c.generaAdicionales,
       aplicaQuincena1: c.aplicaQuincena1,
-      aplicaQuincena2: c.aplicaQuincena2
+      aplicaQuincena2: c.aplicaQuincena2,
+      descuentaObraSocial: c.descuentaObraSocial,
+      descuentaSindicato: c.descuentaSindicato,
+      descuentaFaecys: c.descuentaFaecys,
+      descuentosAplicables: c.descuentosAplicables ?? []
     })),
     ...conceptosRows.map((c) => ({
       id: c.id,
@@ -151,7 +155,11 @@ export async function getEmpleadosParaLiquidar(
       proporcionalDias: c.proporcionalDias,
       generaAdicionales: c.generaAdicionales,
       aplicaQuincena1: c.aplicaQuincena1,
-      aplicaQuincena2: c.aplicaQuincena2
+      aplicaQuincena2: c.aplicaQuincena2,
+      descuentaObraSocial: c.descuentaObraSocial,
+      descuentaSindicato: c.descuentaSindicato,
+      descuentaFaecys: c.descuentaFaecys,
+      descuentosAplicables: c.descuentosAplicables ?? []
     }))
   ];
 
@@ -253,7 +261,11 @@ export async function emitirLiquidacionIndividual(
         proporcionalDias: c.proporcionalDias,
         generaAdicionales: c.generaAdicionales,
         aplicaQuincena1: c.aplicaQuincena1,
-        aplicaQuincena2: c.aplicaQuincena2
+        aplicaQuincena2: c.aplicaQuincena2,
+        descuentaObraSocial: ov?.descuentaObraSocial ?? c.descuentaObraSocial,
+        descuentaSindicato: ov?.descuentaSindicato ?? c.descuentaSindicato,
+        descuentaFaecys: ov?.descuentaFaecys ?? c.descuentaFaecys,
+        descuentosAplicables: ov?.descuentosAplicables ?? c.descuentosAplicables ?? []
       };
     });
 

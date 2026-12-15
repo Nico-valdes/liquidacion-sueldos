@@ -312,7 +312,7 @@ function drawReceiptHalf(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.1);
   doc.text(`${empresa.direccion} - ${empresa.provincia}`, x + 2, y + 6.0);
-  doc.text(`C.U.I.T. EMPRESA: ${empresa.cuit}`, x + 2, y + 8.6);
+  doc.text(`C.U.I.T: ${empresa.cuit}`, x + 2, y + 8.6);
   doc.text(empresa.convenioNombre, x + w - 2, y + 8.6, { align: 'right' });
   y += 9.6;
 

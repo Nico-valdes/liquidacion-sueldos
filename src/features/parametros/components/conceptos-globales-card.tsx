@@ -50,6 +50,10 @@ const INITIAL_FORM: ConceptoGlobalFormValues = {
   generaAdicionales: false,
   aplicaQuincena1: true,
   aplicaQuincena2: true,
+  descuentaObraSocial: false,
+  descuentaSindicato: false,
+  descuentaFaecys: false,
+  descuentosAplicables: [],
   activo: true
 };
 
@@ -81,6 +85,10 @@ export function ConceptosGlobalesCard({
       generaAdicionales: c.generaAdicionales,
       aplicaQuincena1: c.aplicaQuincena1,
       aplicaQuincena2: c.aplicaQuincena2,
+      descuentaObraSocial: c.descuentaObraSocial,
+      descuentaSindicato: c.descuentaSindicato,
+      descuentaFaecys: c.descuentaFaecys,
+      descuentosAplicables: c.descuentosAplicables ?? [],
       activo: c.activo
     });
     setOpen(true);
@@ -149,7 +157,11 @@ export function ConceptosGlobalesCard({
                   <TableRow key={c.id}>
                     <TableCell className='font-medium'>{c.nombre}</TableCell>
                     <TableCell>
-                      <Badge variant='outline'>{c.tipo.replace('_', ' ')}</Badge>
+                      <Badge variant='outline'>
+                        {c.tipo === 'CONTRIBUCION_PATRONAL'
+                          ? 'Contrib. Patronal'
+                          : c.tipo.replace('_', ' ')}
+                      </Badge>
                     </TableCell>
                     <TableCell className='text-muted-foreground text-xs'>
                       {c.modoCalculo === 'MONTO_FIJO'
@@ -234,6 +246,9 @@ export function ConceptosGlobalesCard({
                     <SelectItem value='REMUNERATIVO'>Remunerativo</SelectItem>
                     <SelectItem value='NO_REMUNERATIVO'>No Remunerativo</SelectItem>
                     <SelectItem value='DESCUENTO'>Descuento</SelectItem>
+                    <SelectItem value='CONTRIBUCION_PATRONAL'>
+                      Contribución Patronal / Seguro
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -277,11 +292,55 @@ export function ConceptosGlobalesCard({
                 onCheckedChange={(v) => setForm({ ...form, proporcionalDias: v })}
               />
               {form.tipo === 'NO_REMUNERATIVO' && (
-                <SwitchRow
-                  label='Genera Antigüedad y Asistencia'
-                  checked={form.generaAdicionales}
-                  onCheckedChange={(v) => setForm({ ...form, generaAdicionales: v })}
-                />
+                <>
+                  <SwitchRow
+                    label='Genera Antigüedad y Asistencia'
+                    checked={form.generaAdicionales}
+                    onCheckedChange={(v) => setForm({ ...form, generaAdicionales: v })}
+                  />
+                  <SwitchRow
+                    label='Descuenta Obra Social (3%)'
+                    checked={form.descuentaObraSocial}
+                    onCheckedChange={(v) => setForm({ ...form, descuentaObraSocial: v })}
+                  />
+                  <SwitchRow
+                    label='Descuenta Sindicato'
+                    checked={form.descuentaSindicato}
+                    onCheckedChange={(v) => setForm({ ...form, descuentaSindicato: v })}
+                  />
+                  <SwitchRow
+                    label='Descuenta FAECyS (0,5%)'
+                    checked={form.descuentaFaecys}
+                    onCheckedChange={(v) => setForm({ ...form, descuentaFaecys: v })}
+                  />
+                  {initialConceptos
+                    .filter(
+                      (d) =>
+                        d.tipo === 'DESCUENTO' &&
+                        d.activo &&
+                        d.modoCalculo !== 'MONTO_FIJO'
+                    )
+                    .map((d) => {
+                      const globalId = `GLOBAL_${d.id}`;
+                      const checked = (form.descuentosAplicables ?? []).includes(globalId);
+                      return (
+                        <SwitchRow
+                          key={globalId}
+                          label={`Descuenta ${d.nombre}`}
+                          checked={checked}
+                          onCheckedChange={(v) => {
+                            const prev = form.descuentosAplicables ?? [];
+                            setForm({
+                              ...form,
+                              descuentosAplicables: v
+                                ? [...prev, globalId]
+                                : prev.filter((id) => id !== globalId)
+                            });
+                          }}
+                        />
+                      );
+                    })}
+                </>
               )}
               <SwitchRow
                 label='Aplica en 1ª Quincena'

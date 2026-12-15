@@ -18,7 +18,7 @@ export default async function EmpresaDetallePage({
 }) {
   await auth.protect();
   const { id } = await params;
-  const { empresa, empleados, conceptos } = await getEmpresaDetalle(id);
+  const { empresa, empleados, conceptos, descuentosGlobales } = await getEmpresaDetalle(id);
 
   if (!empresa) {
     notFound();
@@ -29,7 +29,12 @@ export default async function EmpresaDetallePage({
       pageTitle={empresa.razonSocial}
       pageDescription='Gestión de legajos de empleados, conceptos propios y reglas de convenio.'
     >
-      <EmpresaDetail empresa={empresa} empleados={empleados} conceptos={conceptos} />
+      <EmpresaDetail
+        empresa={empresa}
+        empleados={empleados}
+        conceptos={conceptos}
+        descuentosGlobales={descuentosGlobales}
+      />
     </PageContainer>
   );
 }

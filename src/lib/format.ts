@@ -170,7 +170,7 @@ function enteroALetras(num: number): string {
 }
 
 /**
- * Convierte un importe en pesos a su expresión en letras (ej: 560 -> "QUINIENTOS SESENTA PESOS").
+ * Convierte un importe en pesos a su expresión en letras (ej: 560 -> "PESOS QUINIENTOS SESENTA").
  */
 export function numeroALetrasARS(amount: number): string {
   const safe = Math.max(0, Number.isFinite(amount) ? amount : 0);
@@ -178,7 +178,7 @@ export function numeroALetrasARS(amount: number): string {
   const centavos = Math.round((safe - entero) * 100);
   const letras = enteroALetras(entero);
   if (centavos > 0) {
-    return `${letras} PESOS CON ${String(centavos).padStart(2, '0')}/100`;
+    return `PESOS ${letras} CON ${String(centavos).padStart(2, '0')}/100`;
   }
-  return `${letras} PESOS`;
+  return `PESOS ${letras}`;
 }

@@ -139,7 +139,9 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
   const extraNR: PayrollConceptoLine[] = detalle.noRemunerativos.items.filter(
     (item) =>
       item.monto !== 0 &&
-      (item.codigo.startsWith('EMP_NR_') || item.codigo.startsWith('NR_EXTRA_'))
+      (item.codigo === 'NR_REDONDEO' ||
+        item.codigo.startsWith('EMP_NR_') ||
+        item.codigo.startsWith('NR_EXTRA_'))
   );
   const extraDesc: PayrollConceptoLine[] = detalle.descuentos.items.filter(
     (item) =>
@@ -253,7 +255,7 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
   // Cabecera Empresa
   setVal(sheet, 'A2', empresa.razonSocial);
   setVal(sheet, 'A3', `${empresa.direccion} - ${empresa.provincia}`);
-  setVal(sheet, 'A4', `C.U.I.T. EMPRESA: ${empresa.cuit}`);
+  setVal(sheet, 'A4', `C.U.I.T: ${empresa.cuit}`);
 
   // Cabecera Empleado y Período
   setVal(sheet, 'B7', mesNombre);
@@ -343,7 +345,7 @@ export async function generarReciboExcel(input: ExcelReceiptInput): Promise<Buff
     const basicoLine = detalle.remunerativos.items.find((i) => i.codigo === 'REM_BASICO');
     const horasMatch = /(\d+(?:\.\d+)?)/.exec(basicoLine?.unidad ?? '200');
     const horas = horasMatch ? Number(horasMatch[1]) : 200;
-    setVal(sheet, 'A25', 'Horas Trabajadas (Jornal)');
+    setVal(sheet, 'A25', 'Horas Trabajadas');
     setVal(sheet, 'F25', horas);
     setVal(sheet, 'G25', sueldoBasico);
     setVal(sheet, 'H25', sueldoBasico);

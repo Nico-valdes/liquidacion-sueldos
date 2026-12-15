@@ -19,6 +19,7 @@ enum TipoConcepto {
   REMUNERATIVO
   NO_REMUNERATIVO
   DESCUENTO
+  CONTRIBUCION_PATRONAL
 }
 
 enum ModoCalculoConcepto {
@@ -129,9 +130,13 @@ model ConceptoEmpresa {
   valor              Decimal
   proporcionalDias   Boolean             @default(true)
   generaAdicionales  Boolean             @default(false)
-  aplicaQuincena1    Boolean             @default(true)
-  aplicaQuincena2    Boolean             @default(true)
-  activo             Boolean             @default(true)
+  aplicaQuincena1     Boolean             @default(true)
+  aplicaQuincena2     Boolean             @default(true)
+  descuentaObraSocial  Boolean             @default(false)
+  descuentaSindicato   Boolean             @default(false)
+  descuentaFaecys      Boolean             @default(false)
+  descuentosAplicables String[]            @default([])
+  activo               Boolean             @default(true)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
@@ -149,9 +154,13 @@ model ConceptoGlobal {
   valor             Decimal
   proporcionalDias  Boolean             @default(true)
   generaAdicionales Boolean             @default(false)
-  aplicaQuincena1   Boolean             @default(true)
-  aplicaQuincena2   Boolean             @default(true)
-  activo            Boolean             @default(true)
+  aplicaQuincena1     Boolean             @default(true)
+  aplicaQuincena2     Boolean             @default(true)
+  descuentaObraSocial  Boolean             @default(false)
+  descuentaSindicato   Boolean             @default(false)
+  descuentaFaecys      Boolean             @default(false)
+  descuentosAplicables String[]            @default([])
+  activo               Boolean             @default(true)
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
 

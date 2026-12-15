@@ -55,11 +55,13 @@ import { BulkSalaryDialog } from './bulk-salary-dialog';
 export function EmpresaDetail({
   empresa,
   empleados,
-  conceptos
+  conceptos,
+  descuentosGlobales = []
 }: {
   empresa: EmpresaDTO;
   empleados: EmpleadoDTO[];
   conceptos: ConceptoEmpresaDTO[];
+  descuentosGlobales?: Array<{ id: string; nombre: string }>;
 }) {
   const [isPending, startTransition] = useTransition();
 
@@ -136,6 +138,10 @@ export function EmpresaDetail({
     generaAdicionales: false,
     aplicaQuincena1: true,
     aplicaQuincena2: true,
+    descuentaObraSocial: false,
+    descuentaSindicato: false,
+    descuentaFaecys: false,
+    descuentosAplicables: [],
     activo: true
   });
 
@@ -205,6 +211,10 @@ export function EmpresaDetail({
       generaAdicionales: false,
       aplicaQuincena1: true,
       aplicaQuincena2: true,
+      descuentaObraSocial: false,
+      descuentaSindicato: false,
+      descuentaFaecys: false,
+      descuentosAplicables: [],
       activo: true
     });
     setConceptoDialogOpen(true);
@@ -222,6 +232,10 @@ export function EmpresaDetail({
       generaAdicionales: c.generaAdicionales,
       aplicaQuincena1: c.aplicaQuincena1,
       aplicaQuincena2: c.aplicaQuincena2,
+      descuentaObraSocial: c.descuentaObraSocial,
+      descuentaSindicato: c.descuentaSindicato,
+      descuentaFaecys: c.descuentaFaecys,
+      descuentosAplicables: c.descuentosAplicables ?? [],
       activo: c.activo
     });
     setConceptoDialogOpen(true);
@@ -475,7 +489,9 @@ export function EmpresaDetail({
                             ? 'Remunerativo'
                             : c.tipo === 'NO_REMUNERATIVO'
                               ? 'No Remun.'
-                              : 'Descuento'}
+                              : c.tipo === 'CONTRIBUCION_PATRONAL'
+                                ? 'Contrib. Patronal'
+                                : 'Descuento'}
                         </Badge>
                       </TableCell>
                       <TableCell className='text-xs'>
@@ -1045,6 +1061,9 @@ export function EmpresaDetail({
                     <SelectItem value='REMUNERATIVO'>Remunerativo</SelectItem>
                     <SelectItem value='NO_REMUNERATIVO'>No Remunerativo</SelectItem>
                     <SelectItem value='DESCUENTO'>Descuento</SelectItem>
+                    <SelectItem value='CONTRIBUCION_PATRONAL'>
+                      Contribución Patronal / Seguro
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1091,13 +1110,67 @@ export function EmpresaDetail({
                 }
               />
               {conceptoForm.tipo === 'NO_REMUNERATIVO' && (
-                <SwitchField
-                  label='Genera Antigüedad y Asistencia (desactivar para Suma Única)'
-                  checked={conceptoForm.generaAdicionales}
-                  onCheckedChange={(v) =>
-                    setConceptoForm({ ...conceptoForm, generaAdicionales: v })
-                  }
-                />
+                <>
+                  <SwitchField
+                    label='Genera Antigüedad y Asistencia (desactivar para Suma Única)'
+                    checked={conceptoForm.generaAdicionales}
+                    onCheckedChange={(v) =>
+                      setConceptoForm({ ...conceptoForm, generaAdicionales: v })
+                    }
+                  />
+                  <SwitchField
+                    label='Descuenta Obra Social (3%)'
+                    checked={conceptoForm.descuentaObraSocial}
+                    onCheckedChange={(v) =>
+                      setConceptoForm({ ...conceptoForm, descuentaObraSocial: v })
+                    }
+                  />
+                  <SwitchField
+                    label='Descuenta Sindicato'
+                    checked={conceptoForm.descuentaSindicato}
+                    onCheckedChange={(v) =>
+                      setConceptoForm({ ...conceptoForm, descuentaSindicato: v })
+                    }
+                  />
+                  <SwitchField
+                    label='Descuenta FAECyS (0,5%)'
+                    checked={conceptoForm.descuentaFaecys}
+                    onCheckedChange={(v) =>
+                      setConceptoForm({ ...conceptoForm, descuentaFaecys: v })
+                    }
+                  />
+                  {[
+                    ...conceptos
+                      .filter(
+                        (d) =>
+                          d.tipo === 'DESCUENTO' &&
+                          d.activo &&
+                          d.modoCalculo !== 'MONTO_FIJO'
+                      )
+                      .map((d) => ({ id: d.id, nombre: d.nombre })),
+                    ...descuentosGlobales
+                  ].map((descOpt) => {
+                    const checked = (conceptoForm.descuentosAplicables ?? []).includes(
+                      descOpt.id
+                    );
+                    return (
+                      <SwitchField
+                        key={descOpt.id}
+                        label={`Descuenta ${descOpt.nombre}`}
+                        checked={checked}
+                        onCheckedChange={(v) => {
+                          const prev = conceptoForm.descuentosAplicables ?? [];
+                          setConceptoForm({
+                            ...conceptoForm,
+                            descuentosAplicables: v
+                              ? [...prev, descOpt.id]
+                              : prev.filter((id) => id !== descOpt.id)
+                          });
+                        }}
+                      />
+                    );
+                  })}
+                </>
               )}
               <SwitchField
                 label='Aplica en 1ª Quincena'

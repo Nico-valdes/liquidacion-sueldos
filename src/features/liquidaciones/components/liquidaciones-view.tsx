@@ -243,8 +243,6 @@ export function LiquidacionesView({
                   <SelectItem value='MENSUAL'>Mensual</SelectItem>
                   <SelectItem value='QUINCENA_1'>1ra Quincena</SelectItem>
                   <SelectItem value='QUINCENA_2'>2da Quincena</SelectItem>
-                  <SelectItem value='SAC'>SAC (Aguinaldo)</SelectItem>
-                  <SelectItem value='VACACIONES'>Vacaciones</SelectItem>
                   <SelectItem value='FINAL'>Liquidación Final</SelectItem>
                 </SelectContent>
               </Select>

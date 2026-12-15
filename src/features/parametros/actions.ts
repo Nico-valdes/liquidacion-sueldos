@@ -114,13 +114,17 @@ export async function updateParametrosGlobales(
 export interface ConceptoGlobalDTO {
   id: string;
   nombre: string;
-  tipo: 'REMUNERATIVO' | 'NO_REMUNERATIVO' | 'DESCUENTO';
+  tipo: 'REMUNERATIVO' | 'NO_REMUNERATIVO' | 'DESCUENTO' | 'CONTRIBUCION_PATRONAL';
   modoCalculo: 'MONTO_FIJO' | 'PORCENTAJE_BASICO' | 'PORCENTAJE_REMUNERATIVO';
   valor: number;
   proporcionalDias: boolean;
   generaAdicionales: boolean;
   aplicaQuincena1: boolean;
   aplicaQuincena2: boolean;
+  descuentaObraSocial: boolean;
+  descuentaSindicato: boolean;
+  descuentaFaecys: boolean;
+  descuentosAplicables: string[];
   activo: boolean;
 }
 
@@ -140,6 +144,10 @@ export async function getConceptosGlobales(): Promise<ConceptoGlobalDTO[]> {
     generaAdicionales: c.generaAdicionales,
     aplicaQuincena1: c.aplicaQuincena1,
     aplicaQuincena2: c.aplicaQuincena2,
+    descuentaObraSocial: c.descuentaObraSocial,
+    descuentaSindicato: c.descuentaSindicato,
+    descuentaFaecys: c.descuentaFaecys,
+    descuentosAplicables: c.descuentosAplicables ?? [],
     activo: c.activo
   }));
 }
@@ -164,6 +172,10 @@ export async function upsertConceptoGlobal(
     generaAdicionales: parsed.data.generaAdicionales,
     aplicaQuincena1: parsed.data.aplicaQuincena1,
     aplicaQuincena2: parsed.data.aplicaQuincena2,
+    descuentaObraSocial: parsed.data.descuentaObraSocial,
+    descuentaSindicato: parsed.data.descuentaSindicato,
+    descuentaFaecys: parsed.data.descuentaFaecys,
+    descuentosAplicables: parsed.data.descuentosAplicables,
     activo: parsed.data.activo
   };
 

@@ -72,13 +72,17 @@ export interface ConceptoEmpresaDTO {
   id: string;
   empresaId: string;
   nombre: string;
-  tipo: 'REMUNERATIVO' | 'NO_REMUNERATIVO' | 'DESCUENTO';
+  tipo: 'REMUNERATIVO' | 'NO_REMUNERATIVO' | 'DESCUENTO' | 'CONTRIBUCION_PATRONAL';
   modoCalculo: 'MONTO_FIJO' | 'PORCENTAJE_BASICO' | 'PORCENTAJE_REMUNERATIVO';
   valor: number;
   proporcionalDias: boolean;
   generaAdicionales: boolean;
   aplicaQuincena1: boolean;
   aplicaQuincena2: boolean;
+  descuentaObraSocial: boolean;
+  descuentaSindicato: boolean;
+  descuentaFaecys: boolean;
+  descuentosAplicables: string[];
   activo: boolean;
 }
 
@@ -158,24 +162,37 @@ export async function getEmpresaDetalle(id: string): Promise<{
   empresa: EmpresaDTO | null;
   empleados: EmpleadoDTO[];
   conceptos: ConceptoEmpresaDTO[];
+  descuentosGlobales: Array<{ id: string; nombre: string }>;
 }> {
   const { userId } = await auth.protect();
-  const row = await db.empresa.findFirst({
-    where: { id, userId },
-    include: {
-      empleados: {
-        where: { userId },
-        orderBy: [{ activo: 'desc' }, { apellido: 'asc' }, { nombre: 'asc' }]
-      },
-      conceptos: {
-        where: { userId },
-        orderBy: [{ activo: 'desc' }, { tipo: 'asc' }, { nombre: 'asc' }]
+  const [row, globalesDesc] = await Promise.all([
+    db.empresa.findFirst({
+      where: { id, userId },
+      include: {
+        empleados: {
+          where: { userId },
+          orderBy: [{ activo: 'desc' }, { apellido: 'asc' }, { nombre: 'asc' }]
+        },
+        conceptos: {
+          where: { userId },
+          orderBy: [{ activo: 'desc' }, { tipo: 'asc' }, { nombre: 'asc' }]
+        }
       }
-    }
-  });
+    }),
+    db.conceptoGlobal.findMany({
+      where: {
+        userId,
+        tipo: 'DESCUENTO',
+        activo: true,
+        modoCalculo: { not: 'MONTO_FIJO' }
+      },
+      orderBy: { nombre: 'asc' },
+      select: { id: true, nombre: true }
+    })
+  ]);
 
   if (!row) {
-    return { empresa: null, empleados: [], conceptos: [] };
+    return { empresa: null, empleados: [], conceptos: [], descuentosGlobales: [] };
   }
 
   return {
@@ -214,7 +231,15 @@ export async function getEmpresaDetalle(id: string): Promise<{
       generaAdicionales: c.generaAdicionales,
       aplicaQuincena1: c.aplicaQuincena1,
       aplicaQuincena2: c.aplicaQuincena2,
+      descuentaObraSocial: c.descuentaObraSocial,
+      descuentaSindicato: c.descuentaSindicato,
+      descuentaFaecys: c.descuentaFaecys,
+      descuentosAplicables: c.descuentosAplicables ?? [],
       activo: c.activo
+    })),
+    descuentosGlobales: globalesDesc.map((g) => ({
+      id: `GLOBAL_${g.id}`,
+      nombre: `${g.nombre} (General)`
     }))
   };
 }
@@ -415,6 +440,10 @@ export async function upsertConceptoEmpresa(
     generaAdicionales: parsed.data.generaAdicionales,
     aplicaQuincena1: parsed.data.aplicaQuincena1,
     aplicaQuincena2: parsed.data.aplicaQuincena2,
+    descuentaObraSocial: parsed.data.descuentaObraSocial,
+    descuentaSindicato: parsed.data.descuentaSindicato,
+    descuentaFaecys: parsed.data.descuentaFaecys,
+    descuentosAplicables: parsed.data.descuentosAplicables,
     activo: parsed.data.activo
   };
 

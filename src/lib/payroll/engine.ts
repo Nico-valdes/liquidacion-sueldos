@@ -44,13 +44,17 @@ export interface EmpresaPayrollRules {
 export interface ConceptoEmpresaRule {
   id: string;
   nombre: string;
-  tipo: 'REMUNERATIVO' | 'NO_REMUNERATIVO' | 'DESCUENTO';
+  tipo: 'REMUNERATIVO' | 'NO_REMUNERATIVO' | 'DESCUENTO' | 'CONTRIBUCION_PATRONAL';
   modoCalculo: 'MONTO_FIJO' | 'PORCENTAJE_BASICO' | 'PORCENTAJE_REMUNERATIVO';
   valor: number;
   proporcionalDias: boolean;
   generaAdicionales: boolean;
   aplicaQuincena1?: boolean;
   aplicaQuincena2?: boolean;
+  descuentaObraSocial?: boolean;
+  descuentaSindicato?: boolean;
+  descuentaFaecys?: boolean;
+  descuentosAplicables?: string[];
 }
 
 export interface EmpleadoPayrollData {
@@ -99,6 +103,10 @@ export interface ConceptoExtraInput {
   descripcion: string;
   cantidad?: string;
   monto: number;
+  descuentaObraSocial?: boolean;
+  descuentaSindicato?: boolean;
+  descuentaFaecys?: boolean;
+  descuentosAplicables?: string[];
 }
 
 export interface NovedadesLiquidacion {
@@ -114,6 +122,7 @@ export interface NovedadesLiquidacion {
   redondearNeto?: boolean;
   observaciones?: string;
   // SAC
+  incluirSac?: boolean;
   mejorRemuneracionSemestre?: number;
   diasSemestre?: number;
   // Vacaciones
@@ -151,6 +160,7 @@ export interface PayrollDetalleJson {
     pierdePresentismo: boolean;
     redondearNeto: boolean;
     observaciones: string;
+    incluirSac?: boolean;
     mejorRemuneracionSemestre?: number;
     diasSemestre?: number;
     diasVacaciones?: number;
@@ -461,8 +471,21 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     horasExtras100Monto =
       horasExtras100 > 0 ? round2(valorHoraNormal * 2 * horasExtras100) : 0;
 
+    const esLiquidacionPeriodica =
+      tipoLiquidacion === 'MENSUAL' ||
+      tipoLiquidacion === 'QUINCENA_1' ||
+      tipoLiquidacion === 'QUINCENA_2';
+    const diasVacInline = esLiquidacionPeriodica
+      ? Math.max(0, Number(input.novedades?.diasVacaciones ?? 0))
+      : 0;
+    const valorDiaVacInline = esJornalHora
+      ? round2(empleado.sueldoBasico * horasPorDia)
+      : round2(empleado.sueldoBasico / 25);
+    const vacacionesInlineMonto =
+      diasVacInline > 0 ? round2(valorDiaVacInline * diasVacInline) : 0;
+
     const baseAntiguedad = round2(
-      basico + feriados + horasExtras50Monto + horasExtras100Monto
+      basico + feriados + horasExtras50Monto + horasExtras100Monto + vacacionesInlineMonto
     );
     antiguedad = round2(baseAntiguedad * tasaAntiguedad);
     const basePresentismo = round2(basico + antiguedad);
@@ -472,7 +495,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     remItems.push(
       {
         codigo: 'REM_BASICO',
-        descripcion: esJornalHora ? 'Horas Trabajadas (Jornal)' : 'Sueldo Básico',
+        descripcion: esJornalHora ? 'Horas Trabajadas' : 'Sueldo Básico',
         base: valorDia,
         unidad: esJornalHora ? `${horasTrabajadas} hs` : `${diasTrabajados} d.`,
         cantidad: esJornalHora ? `${horasTrabajadas} hs` : `${diasTrabajados} días`,
@@ -527,6 +550,33 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
         cantidad: `${horasExtras100} hs`,
         monto: horasExtras100Monto
       });
+    }
+    if (vacacionesInlineMonto > 0) {
+      remItems.push({
+        codigo: 'REM_VACACIONES',
+        descripcion: 'Licencia Anual por Vacaciones (Art. 155 LCT)',
+        base: valorDiaVacInline,
+        unidad: `${diasVacInline} d.`,
+        cantidad: `${diasVacInline} días`,
+        monto: vacacionesInlineMonto
+      });
+    }
+    if (esLiquidacionPeriodica && input.novedades?.incluirSac) {
+      const mejorRemSac = Number(
+        input.novedades?.mejorRemuneracionSemestre ?? mejorRemuneracionDefault
+      );
+      const diasSemSac = Math.max(1, Math.min(180, Number(input.novedades?.diasSemestre ?? 180)));
+      const sacInlineMonto = round2((mejorRemSac / 2) * (diasSemSac / 180));
+      if (sacInlineMonto > 0) {
+        remItems.push({
+          codigo: 'REM_SAC',
+          descripcion: 'Sueldo Anual Complementario (SAC)',
+          base: round2(mejorRemSac / 2),
+          unidad: `${diasSemSac}/180 d.`,
+          cantidad: `${diasSemSac}/180 días`,
+          monto: sacInlineMonto
+        });
+      }
     }
 
     if (tipoLiquidacion === 'FINAL' && input.novedades?.incluirSacProporcional) {
@@ -680,6 +730,14 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
   }
 
   let empNRMonto = 0;
+  let empNRObraSocial = 0;
+  let empNRSindicato = 0;
+  let empNRFaecys = 0;
+  let empNRConAportes = 0;
+  const nrPorDescuentoId = new Map<string, number>();
+  const addNrParaDescuento = (descId: string, monto: number) => {
+    nrPorDescuentoId.set(descId, round2((nrPorDescuentoId.get(descId) ?? 0) + monto));
+  };
   if (tipoLiquidacion !== 'SAC' && tipoLiquidacion !== 'VACACIONES') {
     for (const ce of conceptosEmpresa.filter((c) => c.tipo === 'NO_REMUNERATIVO')) {
       const baseMonto =
@@ -690,6 +748,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
           : round2(basico * (ce.valor / 100));
 
       if (baseMonto > 0) {
+        let totalCeNR = baseMonto;
         empNRMonto = round2(empNRMonto + baseMonto);
         nrItems.push({
           codigo: `EMP_NR_${ce.id}`,
@@ -715,6 +774,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
             pierdePresentismo || tasaPresentismo <= 0
               ? 0
               : round2((baseMonto + antCe) * tasaPresentismo);
+          totalCeNR = round2(totalCeNR + antCe + presCe);
           empNRMonto = round2(empNRMonto + antCe + presCe);
           if (antCe > 0) {
             nrItems.push({
@@ -735,20 +795,44 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
             });
           }
         }
+
+        if (ce.descuentaObraSocial) empNRObraSocial = round2(empNRObraSocial + totalCeNR);
+        if (ce.descuentaSindicato) empNRSindicato = round2(empNRSindicato + totalCeNR);
+        if (ce.descuentaFaecys) empNRFaecys = round2(empNRFaecys + totalCeNR);
+        for (const descId of ce.descuentosAplicables ?? []) {
+          addNrParaDescuento(descId, totalCeNR);
+        }
+        if (ce.descuentaObraSocial || ce.descuentaSindicato || ce.descuentaFaecys) {
+          empNRConAportes = round2(empNRConAportes + totalCeNR);
+        }
       }
     }
   }
 
   const extrasNR = conceptosExtra.filter((c) => c.tipo === 'NO_REMUNERATIVO' && c.monto > 0);
   const extrasNRMonto = round2(extrasNR.reduce((acc, c) => acc + c.monto, 0));
+  let extrasNRObraSocial = 0;
+  let extrasNRSindicato = 0;
+  let extrasNRFaecys = 0;
+  let extrasNRConAportes = 0;
   for (const extra of extrasNR) {
+    const montoExtra = round2(extra.monto);
+    if (extra.descuentaObraSocial) extrasNRObraSocial = round2(extrasNRObraSocial + montoExtra);
+    if (extra.descuentaSindicato) extrasNRSindicato = round2(extrasNRSindicato + montoExtra);
+    if (extra.descuentaFaecys) extrasNRFaecys = round2(extrasNRFaecys + montoExtra);
+    for (const descId of extra.descuentosAplicables ?? []) {
+      addNrParaDescuento(descId, montoExtra);
+    }
+    if (extra.descuentaObraSocial || extra.descuentaSindicato || extra.descuentaFaecys) {
+      extrasNRConAportes = round2(extrasNRConAportes + montoExtra);
+    }
     nrItems.push({
       codigo: `NR_EXTRA_${extra.id}`,
       descripcion: extra.descripcion,
-      base: round2(extra.monto),
+      base: montoExtra,
       unidad: extra.cantidad || 'Fijo',
       cantidad: extra.cantidad,
-      monto: round2(extra.monto)
+      monto: montoExtra
     });
   }
 
@@ -794,19 +878,30 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     }
   }
 
-  const totalNoRemunerativoConAportes = round2(
+  const acuerdosNRTotal = round2(
     acuerdo1 +
       acuerdo1Antiguedad +
       acuerdo1Presentismo +
       acuerdo2 +
       acuerdo2Antiguedad +
-      acuerdo2Presentismo +
-      empNRMonto +
-      extrasNRMonto
+      acuerdo2Presentismo
+  );
+
+  const totalNoRemunerativoObraSocial = round2(
+    acuerdosNRTotal + empNRObraSocial + extrasNRObraSocial
+  );
+  const totalNoRemunerativoSindicato = round2(
+    acuerdosNRTotal + empNRSindicato + extrasNRSindicato
+  );
+  const totalNoRemunerativoFaecys = round2(
+    acuerdosNRTotal + empNRFaecys + extrasNRFaecys
+  );
+  const totalNoRemunerativoConAportes = round2(
+    acuerdosNRTotal + empNRConAportes + extrasNRConAportes
   );
 
   const totalNoRemunerativo = round2(
-    totalNoRemunerativoConAportes + totalIndemnizatorioExento
+    acuerdosNRTotal + empNRMonto + extrasNRMonto + totalIndemnizatorioExento
   );
 
   // 3. Descuentos al Trabajador con Topes SIPA
@@ -822,21 +917,23 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
   const ley19032 = round2(baseImponibleSipa * parametros.LEY_19032);
   const obraSocialRem = round2(baseImponibleSipa * parametros.OBRA_SOCIAL);
   const obraSocialNR =
-    totalNoRemunerativoConAportes > 0
-      ? round2(totalNoRemunerativoConAportes * parametros.OBRA_SOCIAL)
+    totalNoRemunerativoObraSocial > 0
+      ? round2(totalNoRemunerativoObraSocial * parametros.OBRA_SOCIAL)
       : 0;
   const obraSocial = round2(obraSocialRem + obraSocialNR);
 
   const baseBrutaAportes = round2(totalRemunerativo + totalNoRemunerativoConAportes);
+  const baseSindicato = round2(totalRemunerativo + totalNoRemunerativoSindicato);
+  const baseFaecys = round2(totalRemunerativo + totalNoRemunerativoFaecys);
 
   const tasaSindicatoAplicada = empleado.afiliadoSindicato
     ? empresa.porcentajeSindicato
     : empresa.porcentajeSindicatoNoAfiliado;
   const sindicato =
-    tasaSindicatoAplicada > 0 ? round2(baseBrutaAportes * tasaSindicatoAplicada) : 0;
+    tasaSindicatoAplicada > 0 ? round2(baseSindicato * tasaSindicatoAplicada) : 0;
 
   const faecys =
-    empresa.porcentajeFaecys > 0 ? round2(baseBrutaAportes * empresa.porcentajeFaecys) : 0;
+    empresa.porcentajeFaecys > 0 ? round2(baseFaecys * empresa.porcentajeFaecys) : 0;
 
   const seguroVidaModo = empresa.seguroVidaModo ?? 'GLOBAL';
   const seguroVidaValor = Math.max(0, Number(empresa.seguroVidaValor ?? 0));
@@ -865,18 +962,23 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
   const empDescItems: PayrollConceptoLine[] = [];
   if (tipoLiquidacion !== 'SAC' && tipoLiquidacion !== 'VACACIONES') {
     for (const ce of conceptosEmpresa.filter((c) => c.tipo === 'DESCUENTO')) {
-      const monto =
+      const nrExtraBase = nrPorDescuentoId.get(ce.id) ?? 0;
+      const base =
         ce.modoCalculo === 'MONTO_FIJO'
           ? round2(ce.valor)
           : ce.modoCalculo === 'PORCENTAJE_BASICO'
-            ? round2(basico * (ce.valor / 100))
-            : round2(totalRemunerativo * (ce.valor / 100));
+            ? round2(basico + nrExtraBase)
+            : round2(totalRemunerativo + nrExtraBase);
+      const monto =
+        ce.modoCalculo === 'MONTO_FIJO'
+          ? round2(ce.valor)
+          : round2(base * (ce.valor / 100));
       if (monto > 0) {
         empDescMonto = round2(empDescMonto + monto);
         empDescItems.push({
           codigo: `EMP_DESC_${ce.id}`,
           descripcion: ce.nombre,
-          base: ce.modoCalculo === 'MONTO_FIJO' ? monto : basico,
+          base,
           unidad: ce.modoCalculo === 'MONTO_FIJO' ? 'Fijo' : fmtPctUnit(ce.valor / 100),
           monto
         });
@@ -905,8 +1007,8 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     const netoRedondeado = Math.ceil(sueldoNeto);
     ajusteRedondeo = round2(netoRedondeado - sueldoNeto);
     if (ajusteRedondeo > 0) {
-      remItems.push({
-        codigo: 'REM_REDONDEO',
+      nrItems.push({
+        codigo: 'NR_REDONDEO',
         descripcion: 'Redondeo al entero',
         base: ajusteRedondeo,
         unidad: '1',
@@ -916,7 +1018,8 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     }
   }
 
-  const totalRemunerativoFinal = round2(totalRemunerativo + ajusteRedondeo);
+  const totalRemunerativoFinal = totalRemunerativo;
+  const totalNoRemunerativoFinal = round2(totalNoRemunerativo + ajusteRedondeo);
 
   const descItems: PayrollConceptoLine[] = [
     {
@@ -949,7 +1052,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     descItems.push({
       codigo: 'DESC_OBRA_SOCIAL_NR',
       descripcion: 'Obra Social s/ NR',
-      base: totalNoRemunerativoConAportes,
+      base: totalNoRemunerativoObraSocial,
       unidad: fmtPctUnit(parametros.OBRA_SOCIAL),
       tasa: parametros.OBRA_SOCIAL,
       monto: obraSocialNR
@@ -962,7 +1065,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
       descripcion: empleado.afiliadoSindicato
         ? `${empresa.nombreSindicato} (Afiliado)`
         : `${empresa.nombreSindicato} (No Afiliado)`,
-      base: baseBrutaAportes,
+      base: baseSindicato,
       unidad: fmtPctUnit(tasaSindicatoAplicada),
       tasa: tasaSindicatoAplicada,
       monto: sindicato
@@ -970,7 +1073,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     {
       codigo: 'DESC_FAECYS',
       descripcion: 'FAECyS',
-      base: baseBrutaAportes,
+      base: baseFaecys,
       unidad: fmtPctUnit(empresa.porcentajeFaecys),
       tasa: empresa.porcentajeFaecys,
       monto: faecys
@@ -1023,8 +1126,8 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
   const contribucionSipa = round2(baseSipaContrib * parametros.CONTRIBUCION_SIPA);
   const contribucionOSRem = round2(totalRemunerativoFinal * parametros.CONTRIBUCION_OBRA_SOCIAL);
   const contribucionOSNR =
-    totalNoRemunerativoConAportes > 0
-      ? round2(totalNoRemunerativoConAportes * parametros.CONTRIBUCION_OBRA_SOCIAL)
+    totalNoRemunerativoObraSocial > 0
+      ? round2(totalNoRemunerativoObraSocial * parametros.CONTRIBUCION_OBRA_SOCIAL)
       : 0;
   const contribucionObraSocial = round2(contribucionOSRem + contribucionOSNR);
 
@@ -1044,6 +1147,33 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
   const seguroVidaCCT =
     esMensualOFinal && empresa.pagaSeguroVidaCCT ? round2(parametros.MONTO_SEGURO_VIDA_CCT) : 0;
 
+  let empContribMonto = 0;
+  const empContribItems: PayrollConceptoLine[] = [];
+  if (tipoLiquidacion !== 'SAC' && tipoLiquidacion !== 'VACACIONES') {
+    for (const ce of conceptosEmpresa.filter((c) => c.tipo === 'CONTRIBUCION_PATRONAL')) {
+      const base =
+        ce.modoCalculo === 'MONTO_FIJO'
+          ? ce.proporcionalDias
+            ? round2(ce.valor * proporcionDias)
+            : round2(ce.valor)
+          : ce.modoCalculo === 'PORCENTAJE_BASICO'
+            ? basico
+            : totalRemunerativoFinal;
+      const monto =
+        ce.modoCalculo === 'MONTO_FIJO' ? base : round2(base * (ce.valor / 100));
+      if (monto > 0) {
+        empContribMonto = round2(empContribMonto + monto);
+        empContribItems.push({
+          codigo: `EMP_CONT_${ce.id}`,
+          descripcion: ce.nombre,
+          base: ce.modoCalculo === 'MONTO_FIJO' ? monto : base,
+          unidad: ce.modoCalculo === 'MONTO_FIJO' ? 'Fijo' : fmtPctUnit(ce.valor / 100),
+          monto
+        });
+      }
+    }
+  }
+
   const subTotalContribuciones = round2(
     artYfep +
       contribucionSipa +
@@ -1052,11 +1182,12 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
       contribucionOsecac +
       inacap +
       seguroRetiro +
-      seguroVidaCCT
+      seguroVidaCCT +
+      empContribMonto
   );
 
   const costoTotalEmpleador = round2(
-    totalRemunerativoFinal + totalNoRemunerativo + subTotalContribuciones
+    totalRemunerativoFinal + totalNoRemunerativoFinal + subTotalContribuciones
   );
 
   const contribItems: PayrollConceptoLine[] = [
@@ -1090,7 +1221,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
     contribItems.push({
       codigo: 'CONT_OBRA_SOCIAL_NR',
       descripcion: 'Contribución Obra Social s/ NR',
-      base: totalNoRemunerativoConAportes,
+      base: totalNoRemunerativoObraSocial,
       unidad: fmtPctUnit(parametros.CONTRIBUCION_OBRA_SOCIAL),
       tasa: parametros.CONTRIBUCION_OBRA_SOCIAL,
       monto: contribucionOSNR
@@ -1131,12 +1262,13 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
       descripcion: 'Seguro de Vida CCT',
       unidad: 'Fijo',
       monto: seguroVidaCCT
-    }
+    },
+    ...empContribItems
   );
 
   return {
     totalRemunerativo: totalRemunerativoFinal,
-    totalNoRemunerativo,
+    totalNoRemunerativo: totalNoRemunerativoFinal,
     totalDescuentos,
     sueldoNeto,
     costoTotalEmpleador,
@@ -1156,6 +1288,7 @@ export function calcularLiquidacion(input: PayrollEngineInput): PayrollEngineRes
         pierdePresentismo,
         redondearNeto,
         observaciones,
+        incluirSac: input.novedades?.incluirSac,
         mejorRemuneracionSemestre: input.novedades?.mejorRemuneracionSemestre,
         diasSemestre: input.novedades?.diasSemestre,
         diasVacaciones: input.novedades?.diasVacaciones,

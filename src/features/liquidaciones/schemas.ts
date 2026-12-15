@@ -14,7 +14,11 @@ export const conceptoExtraSchema = z.object({
   tipo: z.enum(['REMUNERATIVO', 'NO_REMUNERATIVO', 'DESCUENTO']),
   descripcion: z.string().trim().min(1, 'Ingresá la descripción del concepto'),
   cantidad: z.string().trim().optional(),
-  monto: z.coerce.number().min(0, 'El monto no puede ser negativo')
+  monto: z.coerce.number().min(0, 'El monto no puede ser negativo'),
+  descuentaObraSocial: z.boolean().optional().default(false),
+  descuentaSindicato: z.boolean().optional().default(false),
+  descuentaFaecys: z.boolean().optional().default(false),
+  descuentosAplicables: z.array(z.string()).optional().default([])
 });
 
 export const novedadesSchema = z.object({
@@ -29,10 +33,11 @@ export const novedadesSchema = z.object({
   redondearNeto: z.boolean().default(false),
   observaciones: z.string().max(1000).optional().default(''),
   // SAC
+  incluirSac: z.boolean().optional(),
   mejorRemuneracionSemestre: z.coerce.number().min(0).optional(),
   diasSemestre: z.coerce.number().int().min(1).max(180).optional(),
   // Vacaciones
-  diasVacaciones: z.coerce.number().int().min(1).max(45).optional(),
+  diasVacaciones: z.coerce.number().int().min(0).max(45).optional(),
   // Liquidación Final
   conIndemnizacionAntiguedad: z.boolean().optional(),
   conPreaviso: z.boolean().optional(),
@@ -43,7 +48,11 @@ export const novedadesSchema = z.object({
 export const conceptoEmpresaOverrideSchema = z.object({
   id: z.string().min(1),
   incluido: z.boolean(),
-  valor: z.coerce.number().min(0).optional()
+  valor: z.coerce.number().min(0).optional(),
+  descuentaObraSocial: z.boolean().optional(),
+  descuentaSindicato: z.boolean().optional(),
+  descuentaFaecys: z.boolean().optional(),
+  descuentosAplicables: z.array(z.string()).optional()
 });
 
 export const emitirLiquidacionIndividualSchema = z.object({

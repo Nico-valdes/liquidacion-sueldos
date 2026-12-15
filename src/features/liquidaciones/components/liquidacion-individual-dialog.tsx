@@ -107,12 +107,14 @@ export function LiquidacionIndividualDialog({
   const basicoRef = esJornalHora ? empleado.sueldoBasico * 200 : empleado.sueldoBasico;
   const antRef = basicoRef * (aniosAnt * 0.01);
   const mejorRemAuto = Math.round((basicoRef + antRef + (basicoRef + antRef) / 12) * 100) / 100;
+  const [incluirSac, setIncluirSac] = useState(initialNovedades?.incluirSac ?? false);
   const [mejorRemuneracionSemestre, setMejorRemuneracionSemestre] = useState(
     initialNovedades?.mejorRemuneracionSemestre ?? mejorRemAuto
   );
   const [diasSemestre, setDiasSemestre] = useState(initialNovedades?.diasSemestre ?? 180);
   const [diasVacaciones, setDiasVacaciones] = useState(
-    initialNovedades?.diasVacaciones ?? calcularDiasVacacionesLegales(aniosAnt)
+    initialNovedades?.diasVacaciones ??
+      (tipoLiquidacion === 'VACACIONES' ? calcularDiasVacacionesLegales(aniosAnt) : 0)
   );
   const [conIndemnizacionAntiguedad, setConIndemnizacionAntiguedad] = useState(
     initialNovedades?.conIndemnizacionAntiguedad ?? true
@@ -144,12 +146,30 @@ export function LiquidacionIndividualDialog({
   const [nuevaDesc, setNuevaDesc] = useState('');
   const [nuevaCant, setNuevaCant] = useState('');
   const [nuevoMonto, setNuevoMonto] = useState('');
+  const [nuevoDescOS, setNuevoDescOS] = useState(false);
+  const [nuevoDescSind, setNuevoDescSind] = useState(false);
+  const [nuevoDescFaecys, setNuevoDescFaecys] = useState(false);
+  const [nuevoDescsDinamicos, setNuevoDescsDinamicos] = useState<string[]>([]);
+
+  const descuentosDinamicos = useMemo(
+    () =>
+      empresaConceptosState.filter(
+        (c) => c.incluido && c.tipo === 'DESCUENTO' && c.modoCalculo !== 'MONTO_FIJO'
+      ),
+    [empresaConceptosState]
+  );
 
   const addConcepto = (
     tipo: ConceptoExtraTipo,
     descripcion: string,
     monto: number,
-    cantidad?: string
+    cantidad?: string,
+    descuentos?: {
+      descuentaObraSocial?: boolean;
+      descuentaSindicato?: boolean;
+      descuentaFaecys?: boolean;
+      descuentosAplicables?: string[];
+    }
   ) => {
     setConceptosExtra((prev) => [
       ...prev,
@@ -158,7 +178,12 @@ export function LiquidacionIndividualDialog({
         tipo,
         descripcion,
         cantidad,
-        monto
+        monto,
+        descuentaObraSocial: tipo === 'NO_REMUNERATIVO' ? (descuentos?.descuentaObraSocial ?? false) : false,
+        descuentaSindicato: tipo === 'NO_REMUNERATIVO' ? (descuentos?.descuentaSindicato ?? false) : false,
+        descuentaFaecys: tipo === 'NO_REMUNERATIVO' ? (descuentos?.descuentaFaecys ?? false) : false,
+        descuentosAplicables:
+          tipo === 'NO_REMUNERATIVO' ? (descuentos?.descuentosAplicables ?? []) : []
       }
     ]);
   };
@@ -170,10 +195,48 @@ export function LiquidacionIndividualDialog({
       toast.error('Ingresá una descripción y un monto mayor a 0.');
       return;
     }
-    addConcepto(nuevoTipo, desc, montoNum, nuevaCant.trim() || undefined);
+    addConcepto(nuevoTipo, desc, montoNum, nuevaCant.trim() || undefined, {
+      descuentaObraSocial: nuevoDescOS,
+      descuentaSindicato: nuevoDescSind,
+      descuentaFaecys: nuevoDescFaecys,
+      descuentosAplicables: nuevoDescsDinamicos
+    });
     setNuevaDesc('');
     setNuevaCant('');
     setNuevoMonto('');
+    setNuevoDescOS(false);
+    setNuevoDescSind(false);
+    setNuevoDescFaecys(false);
+    setNuevoDescsDinamicos([]);
+  };
+
+  const handleToggleExtraDynamicDeduction = (
+    id: string,
+    descId: string,
+    checked: boolean
+  ) => {
+    setConceptosExtra((prev) =>
+      prev.map((c) => {
+        if (c.id !== id) return c;
+        const current = c.descuentosAplicables ?? [];
+        return {
+          ...c,
+          descuentosAplicables: checked
+            ? [...current, descId]
+            : current.filter((d) => d !== descId)
+        };
+      })
+    );
+  };
+
+  const handleToggleExtraDeduction = (
+    id: string,
+    field: 'descuentaObraSocial' | 'descuentaSindicato' | 'descuentaFaecys',
+    checked: boolean
+  ) => {
+    setConceptosExtra((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, [field]: checked } : c))
+    );
   };
 
   const handleUpdateExtraMonto = (id: string, monto: number) => {
@@ -224,6 +287,7 @@ export function LiquidacionIndividualDialog({
         pierdePresentismo,
         redondearNeto,
         observaciones,
+        incluirSac,
         mejorRemuneracionSemestre,
         diasSemestre,
         diasVacaciones,
@@ -253,6 +317,7 @@ export function LiquidacionIndividualDialog({
     pierdePresentismo,
     redondearNeto,
     observaciones,
+    incluirSac,
     mejorRemuneracionSemestre,
     diasSemestre,
     diasVacaciones,
@@ -285,6 +350,7 @@ export function LiquidacionIndividualDialog({
           pierdePresentismo,
           redondearNeto,
           observaciones,
+          incluirSac,
           mejorRemuneracionSemestre,
           diasSemestre,
           diasVacaciones,
@@ -296,9 +362,19 @@ export function LiquidacionIndividualDialog({
         conceptosEmpresaOverrides: empresaConceptosState.map((c) => ({
           id: c.id,
           incluido: c.incluido,
-          valor: c.valor
+          valor: c.valor,
+          descuentaObraSocial: c.descuentaObraSocial ?? false,
+          descuentaSindicato: c.descuentaSindicato ?? false,
+          descuentaFaecys: c.descuentaFaecys ?? false,
+          descuentosAplicables: c.descuentosAplicables ?? []
         })),
-        conceptosExtra
+        conceptosExtra: conceptosExtra.map((c) => ({
+          ...c,
+          descuentaObraSocial: Boolean(c.descuentaObraSocial),
+          descuentaSindicato: Boolean(c.descuentaSindicato),
+          descuentaFaecys: Boolean(c.descuentaFaecys),
+          descuentosAplicables: c.descuentosAplicables ?? []
+        }))
       });
       if (!res.ok) {
         toast.error(res.error ?? 'Error al emitir liquidación');
@@ -495,6 +571,65 @@ export function LiquidacionIndividualDialog({
                   </div>
                 </div>
 
+                {(tipoLiquidacion === 'MENSUAL' ||
+                  tipoLiquidacion === 'QUINCENA_1' ||
+                  tipoLiquidacion === 'QUINCENA_2') && (
+                  <div className='mt-3 flex flex-col gap-3 border-t pt-3'>
+                    <div className='grid gap-3 sm:grid-cols-3 lg:grid-cols-4'>
+                      <div className='flex flex-col gap-1'>
+                        <Label className='text-xs'>
+                          Días de Vacaciones (0 = no incluye)
+                        </Label>
+                        <NumericInput
+                          min={0}
+                          max={45}
+                          integer
+                          value={diasVacaciones}
+                          onValueChange={setDiasVacaciones}
+                          className='h-9 font-mono tabular-nums'
+                        />
+                      </div>
+                      <div className='flex items-end pb-1.5'>
+                        <div className='flex items-center gap-2'>
+                          <Switch
+                            checked={incluirSac}
+                            onCheckedChange={setIncluirSac}
+                            id='incluir-sac'
+                          />
+                          <Label htmlFor='incluir-sac' className='text-xs font-medium'>
+                            Incluir SAC (Aguinaldo)
+                          </Label>
+                        </div>
+                      </div>
+                      {incluirSac && (
+                        <>
+                          <div className='flex flex-col gap-1'>
+                            <Label className='text-xs'>Mejor Remuneración Semestre ($)</Label>
+                            <NumericInput
+                              min={0}
+                              step='0.01'
+                              value={mejorRemuneracionSemestre}
+                              onValueChange={setMejorRemuneracionSemestre}
+                              className='h-9 font-mono tabular-nums'
+                            />
+                          </div>
+                          <div className='flex flex-col gap-1'>
+                            <Label className='text-xs'>Días semestre (máx. 180)</Label>
+                            <NumericInput
+                              min={1}
+                              max={180}
+                              integer
+                              value={diasSemestre}
+                              onValueChange={setDiasSemestre}
+                              className='h-9 font-mono tabular-nums'
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {tipoLiquidacion === 'FINAL' && (
                   <div className='mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4'>
                     <div className='flex items-center gap-2'>
@@ -641,13 +776,90 @@ export function LiquidacionIndividualDialog({
                             ? 'Remunerativo'
                             : ce.tipo === 'NO_REMUNERATIVO'
                               ? 'No Remun.'
-                              : 'Descuento'}
+                              : ce.tipo === 'CONTRIBUCION_PATRONAL'
+                                ? 'Contrib. Patronal'
+                                : 'Descuento'}
                         </Badge>
                         <span className={!ce.incluido ? 'text-muted-foreground line-through' : 'font-medium'}>
                           {ce.nombre}
                         </span>
                       </div>
-                      <div className='flex items-center gap-2'>
+                      <div className='flex flex-wrap items-center gap-2'>
+                        {ce.tipo === 'NO_REMUNERATIVO' && ce.incluido && (
+                          <div className='flex flex-wrap items-center gap-2.5 pr-1 text-[11px]'>
+                            <label className='flex cursor-pointer items-center gap-1'>
+                              <input
+                                type='checkbox'
+                                checked={Boolean(ce.descuentaObraSocial)}
+                                onChange={(e) =>
+                                  setEmpresaConceptosState((prev) =>
+                                    prev.map((item) =>
+                                      item.id === ce.id
+                                        ? { ...item, descuentaObraSocial: e.target.checked }
+                                        : item
+                                    )
+                                  )
+                                }
+                              />
+                              <span>Obra Social</span>
+                            </label>
+                            <label className='flex cursor-pointer items-center gap-1'>
+                              <input
+                                type='checkbox'
+                                checked={Boolean(ce.descuentaSindicato)}
+                                onChange={(e) =>
+                                  setEmpresaConceptosState((prev) =>
+                                    prev.map((item) =>
+                                      item.id === ce.id
+                                        ? { ...item, descuentaSindicato: e.target.checked }
+                                        : item
+                                    )
+                                  )
+                                }
+                              />
+                              <span>Sindicato</span>
+                            </label>
+                            <label className='flex cursor-pointer items-center gap-1'>
+                              <input
+                                type='checkbox'
+                                checked={Boolean(ce.descuentaFaecys)}
+                                onChange={(e) =>
+                                  setEmpresaConceptosState((prev) =>
+                                    prev.map((item) =>
+                                      item.id === ce.id
+                                        ? { ...item, descuentaFaecys: e.target.checked }
+                                        : item
+                                    )
+                                  )
+                                }
+                              />
+                              <span>FAECyS</span>
+                            </label>
+                            {descuentosDinamicos.map((d) => (
+                              <label key={d.id} className='flex cursor-pointer items-center gap-1'>
+                                <input
+                                  type='checkbox'
+                                  checked={(ce.descuentosAplicables ?? []).includes(d.id)}
+                                  onChange={(e) =>
+                                    setEmpresaConceptosState((prev) =>
+                                      prev.map((item) => {
+                                        if (item.id !== ce.id) return item;
+                                        const cur = item.descuentosAplicables ?? [];
+                                        return {
+                                          ...item,
+                                          descuentosAplicables: e.target.checked
+                                            ? [...cur, d.id]
+                                            : cur.filter((id) => id !== d.id)
+                                        };
+                                      })
+                                    )
+                                  }
+                                />
+                                <span>{d.nombre}</span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
                         <span className='text-muted-foreground text-[11px]'>
                           {ce.modoCalculo === 'MONTO_FIJO' ? '$' : '%'}
                         </span>
@@ -712,6 +924,54 @@ export function LiquidacionIndividualDialog({
               </Button>
             </div>
 
+            {nuevoTipo === 'NO_REMUNERATIVO' && (
+              <div className='bg-muted/30 mt-2 flex flex-wrap items-center gap-4 rounded-md border px-3 py-2 text-xs'>
+                <span className='text-muted-foreground font-medium'>
+                  Descuentos aplicables a este No Remunerativo (opcional):
+                </span>
+                <label className='flex cursor-pointer items-center gap-1.5'>
+                  <input
+                    type='checkbox'
+                    checked={nuevoDescOS}
+                    onChange={(e) => setNuevoDescOS(e.target.checked)}
+                  />
+                  <span>Obra Social (3%)</span>
+                </label>
+                <label className='flex cursor-pointer items-center gap-1.5'>
+                  <input
+                    type='checkbox'
+                    checked={nuevoDescSind}
+                    onChange={(e) => setNuevoDescSind(e.target.checked)}
+                  />
+                  <span>Sindicato</span>
+                </label>
+                <label className='flex cursor-pointer items-center gap-1.5'>
+                  <input
+                    type='checkbox'
+                    checked={nuevoDescFaecys}
+                    onChange={(e) => setNuevoDescFaecys(e.target.checked)}
+                  />
+                  <span>FAECyS (0,5%)</span>
+                </label>
+                {descuentosDinamicos.map((d) => (
+                  <label key={d.id} className='flex cursor-pointer items-center gap-1.5'>
+                    <input
+                      type='checkbox'
+                      checked={nuevoDescsDinamicos.includes(d.id)}
+                      onChange={(e) =>
+                        setNuevoDescsDinamicos((prev) =>
+                          e.target.checked
+                            ? [...prev, d.id]
+                            : prev.filter((id) => id !== d.id)
+                        )
+                      }
+                    />
+                    <span>{d.nombre}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+
             {conceptosExtra.length > 0 && (
               <div className='mt-3 divide-y rounded-md border'>
                 {conceptosExtra.map((c) => (
@@ -740,7 +1000,69 @@ export function LiquidacionIndividualDialog({
                         <span className='text-muted-foreground'>({c.cantidad})</span>
                       )}
                     </div>
-                    <div className='flex items-center gap-2'>
+                    <div className='flex flex-wrap items-center gap-2'>
+                      {c.tipo === 'NO_REMUNERATIVO' && (
+                        <div className='flex flex-wrap items-center gap-2.5 pr-1 text-[11px]'>
+                          <label className='flex cursor-pointer items-center gap-1'>
+                            <input
+                              type='checkbox'
+                              checked={Boolean(c.descuentaObraSocial)}
+                              onChange={(e) =>
+                                handleToggleExtraDeduction(
+                                  c.id,
+                                  'descuentaObraSocial',
+                                  e.target.checked
+                                )
+                              }
+                            />
+                            <span>Obra Social</span>
+                          </label>
+                          <label className='flex cursor-pointer items-center gap-1'>
+                            <input
+                              type='checkbox'
+                              checked={Boolean(c.descuentaSindicato)}
+                              onChange={(e) =>
+                                handleToggleExtraDeduction(
+                                  c.id,
+                                  'descuentaSindicato',
+                                  e.target.checked
+                                )
+                              }
+                            />
+                            <span>Sindicato</span>
+                          </label>
+                          <label className='flex cursor-pointer items-center gap-1'>
+                            <input
+                              type='checkbox'
+                              checked={Boolean(c.descuentaFaecys)}
+                              onChange={(e) =>
+                                handleToggleExtraDeduction(
+                                  c.id,
+                                  'descuentaFaecys',
+                                  e.target.checked
+                                )
+                              }
+                            />
+                            <span>FAECyS</span>
+                          </label>
+                          {descuentosDinamicos.map((d) => (
+                            <label key={d.id} className='flex cursor-pointer items-center gap-1'>
+                              <input
+                                type='checkbox'
+                                checked={(c.descuentosAplicables ?? []).includes(d.id)}
+                                onChange={(e) =>
+                                  handleToggleExtraDynamicDeduction(
+                                    c.id,
+                                    d.id,
+                                    e.target.checked
+                                  )
+                                }
+                              />
+                              <span>{d.nombre}</span>
+                            </label>
+                          ))}
+                        </div>
+                      )}
                       <NumericInput
                         min={0}
                         step='0.01'
@@ -774,7 +1096,7 @@ export function LiquidacionIndividualDialog({
               />
               <PreviewBlock
                 title='Haberes No Remunerativos'
-                subtitle='Exentos de SIPA/PAMI; base para Obra Social, Sindicato y FAECyS'
+                subtitle='Exentos de SIPA/PAMI; descuentos opcionales según cada concepto'
                 items={preview.detalle.noRemunerativos.items}
                 total={preview.totalNoRemunerativo}
               />
